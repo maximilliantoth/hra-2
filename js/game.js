@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=18';
-import { sound } from './sound.js?v=18';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=18';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=18';
-import { createCharacter } from './characters.js?v=18';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=19';
+import { sound } from './sound.js?v=19';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=19';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=19';
+import { createCharacter } from './characters.js?v=19';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -37,7 +37,7 @@ const state = {
   hiding: false,
   hideTimer: 0,
   hideCooldown: 0,
-  hideTree: null,
+  hideSpot: null,
   draggingLook: false,
   lastPointerX: 0,
   lastPointerY: 0,
@@ -179,6 +179,7 @@ let currentLevel = null;
 let solidBoxes = [];
 let gifts = [];
 let trees = [];
+let hideSpots = [];
 let doors = [];
 let guards = [];
 let exitDoor = null;
@@ -242,6 +243,7 @@ function buildLevel(level) {
   solidBoxes = [];
   gifts = [];
   trees = [];
+  hideSpots = [];
   doors = [];
   guards = [];
   exitDoor = null;
@@ -487,6 +489,7 @@ function buildLevel(level) {
         treeGroup.scale.set(1.35, 1.35, 1.35);
         levelGroup.add(treeGroup);
         trees.push({ x, z, group: treeGroup });
+        hideSpots.push({ x, z, kind: 'tree', label: 'pod stromček', inside: 'pod stromčekom', eyeY: 0.82, radius: 3.9 });
         addSolidBox(x, z, 0.9, 0.9, true);
       } else if (ch === 'B' || ch === 'S' || ch === 'K' || ch === 'E' || ch === 'W' || ch === 'P') {
         const kindMap = { S: 'sofa', K: 'kitchen', E: 'dining', W: 'bathroom', P: 'bedroom' };
@@ -522,6 +525,31 @@ function buildLevel(level) {
         mesh.rotation.y = rotY;
         levelGroup.add(mesh);
         addSolidBox(fx, fz, kind === 'dining' ? 1.55 : 1.9, kind === 'dining' ? 1.15 : 1.3, true);
+
+        // Úkryty v spálni: posteľ a skriňa!
+        if (kind === 'bedroom') {
+          hideSpots.push({
+            x: fx,
+            z: fz,
+            kind: 'bed',
+            label: 'pod posteľ',
+            inside: 'pod posteľou',
+            eyeY: 0.56,
+            radius: 4.1,
+          });
+          // Skriňa je na ľavej strane zostavy spálne (lokálne x = -1.75 * 1.45)
+          const offX = -2.2 * Math.cos(rotY);
+          const offZ = 2.2 * Math.sin(rotY);
+          hideSpots.push({
+            x: fx + offX,
+            z: fz + offZ,
+            kind: 'wardrobe',
+            label: 'do skrine',
+            inside: 'v skrini',
+            eyeY: 1.45,
+            radius: 3.7,
+          });
+        }
       }
     }
   }
@@ -637,7 +665,7 @@ function buildLevel(level) {
   state.hiding = false;
   state.hideTimer = 0;
   state.hideCooldown = 0;
-  state.hideTree = null;
+  state.hideSpot = null;
   state.sneakStamina = MAX_SNEAK_TIME;
   state.sprintStamina = MAX_SPRINT_TIME;
   state.sprinting = false;
@@ -740,6 +768,9 @@ function createGuard(def) {
     waypoints,
     wpIndex: waypoints.length > 1 ? 1 : 0,
     alerted: false,
+    chasing: false,
+    chaseLostTimer: 0,
+    lastKnownPlayer: null,
     investigateTimer: 0,
     investigateTarget: null,
   };
@@ -960,14 +991,14 @@ function animate(now) {
   }
 }
 
-function findNearbyTree() {
+function findNearbyHideSpot() {
   let best = null;
-  let bestDist = 3.8;
-  for (const t of trees) {
-    const d = Math.hypot(playerPos.x - t.x, playerPos.z - t.z);
-    if (d < bestDist) {
+  let bestDist = Infinity;
+  for (const s of hideSpots) {
+    const d = Math.hypot(playerPos.x - s.x, playerPos.z - s.z);
+    if (d < s.radius && d < bestDist) {
       bestDist = d;
-      best = t;
+      best = s;
     }
   }
   return best;
@@ -979,14 +1010,24 @@ function toggleTreeHide() {
     return;
   }
   if (state.hideCooldown > 0) return;
-  const near = findNearbyTree();
+  const near = findNearbyHideSpot();
   if (!near) return;
 
   state.hiding = true;
   state.hideTimer = 10.0;
-  state.hideTree = near;
+  state.hideSpot = near;
   state.detection = 0;
   state.noise = 0;
+  // Úkryt zmätie prenasledovateľov — stratia ťa!
+  for (const g of guards) {
+    if (g.chasing) {
+      g.chasing = false;
+      g.chaseLostTimer = 0;
+      g.lastKnownPlayer = null;
+      g.investigateTimer = 1.8;
+      g.investigateTarget = { x: g.waypoints[g.wpIndex].x, z: g.waypoints[g.wpIndex].z };
+    }
+  }
   sound.hide();
 }
 
@@ -994,8 +1035,8 @@ function exitTreeHide() {
   if (!state.hiding) return;
   state.hiding = false;
   state.hideTimer = 0;
-  state.hideTree = null;
-  state.hideCooldown = 2.5;
+  state.hideSpot = null;
+  state.hideCooldown = 2.0;
   sound.unhide();
 }
 
@@ -1008,18 +1049,19 @@ function updatePlayer(dt) {
     state.hideCooldown = Math.max(0, state.hideCooldown - dt);
   }
 
-  // Ak si schovaný pod vianočným stromčekom (max 10 s)
-  if (state.hiding) {
+  // Ak si schovaný (pod stromčekom, v skrini alebo pod posteľou — max 10 s)
+  if (state.hiding && state.hideSpot) {
     state.hideTimer -= dt;
     state.noise = 0;
-    state.detection = Math.max(0, state.detection - dt * 2.0);
-    playerPos.y += (0.82 - playerPos.y) * Math.min(1, dt * 10);
+    state.detection = Math.max(0, state.detection - dt * 2.2);
+    playerPos.y += (state.hideSpot.eyeY - playerPos.y) * Math.min(1, dt * 10);
     camera.position.copy(playerPos);
     camera.rotation.y = state.yaw;
     camera.rotation.x = state.pitch;
 
+    const icon = state.hideSpot.kind === 'tree' ? '🎄' : state.hideSpot.kind === 'wardrobe' ? '🚪' : '🛏️';
     hidePrompt.classList.remove('hidden');
-    hidePrompt.textContent = `🎄 Schovaný pod stromčekom: ${Math.max(0, state.hideTimer).toFixed(1)} s  (E = vyjsť)`;
+    hidePrompt.textContent = `${icon} Schovaný ${state.hideSpot.inside}: ${Math.max(0, state.hideTimer).toFixed(1)} s  (E = vyjsť)`;
 
     if (state.hideTimer <= 0) {
       exitTreeHide();
@@ -1027,14 +1069,15 @@ function updatePlayer(dt) {
     return;
   }
 
-  // Zobraz nápovedu, keď si pri stromčeku
-  const nearTree = findNearbyTree();
-  if (nearTree && state.hideCooldown <= 0) {
+  // Zobraz nápovedu pri stromčeku, skrini alebo posteli
+  const nearSpot = findNearbyHideSpot();
+  if (nearSpot && state.hideCooldown <= 0) {
+    const icon = nearSpot.kind === 'tree' ? '🎄' : nearSpot.kind === 'wardrobe' ? '🚪' : '🛏️';
     hidePrompt.classList.remove('hidden');
-    hidePrompt.textContent = '🎄 Stlač E — schovať sa pod stromček (10 s)';
-  } else if (nearTree && state.hideCooldown > 0) {
+    hidePrompt.textContent = `${icon} Stlač E — schovať sa ${nearSpot.label} (10 s)`;
+  } else if (nearSpot && state.hideCooldown > 0) {
     hidePrompt.classList.remove('hidden');
-    hidePrompt.textContent = `🎄 Stromček sa zotavuje: ${state.hideCooldown.toFixed(1)} s`;
+    hidePrompt.textContent = `Úkryt sa zotavuje: ${state.hideCooldown.toFixed(1)} s`;
   } else {
     hidePrompt.classList.add('hidden');
   }
@@ -1206,13 +1249,17 @@ function updateGifts(dt, now, visualOnly = false) {
 }
 
 function updateGuards(dt) {
-  let seenThisFrame = false;
+  let anyChasing = false;
 
   for (const g of guards) {
+    const toPx = playerPos.x - g.x;
+    const toPz = playerPos.z - g.z;
+    const pDist = Math.hypot(toPx, toPz);
+    const effectiveRange = state.sneaking ? g.viewDist * 0.85 : g.viewDist;
+
     // Reakcia na hluk (šprint je počuť z väčšej diaľky!)
-    const distToPlayer = Math.hypot(playerPos.x - g.x, playerPos.z - g.z);
     const hearRange = state.sprinting ? 13.0 : 9.5;
-    if (state.noise > 0.5 && distToPlayer < hearRange && !g.alerted) {
+    if (!state.hiding && state.noise > 0.5 && pDist < hearRange && !g.chasing) {
       if (hasLineOfSight(g.x, g.z, playerPos.x, playerPos.z)) {
         g.investigateTarget = { x: playerPos.x, z: playerPos.z };
         g.investigateTimer = 2.0;
@@ -1220,9 +1267,48 @@ function updateGuards(dt) {
       }
     }
 
-    // Cieľ pohybu (hliadka alebo vyšetrovanie hluku)
+    // Detekcia hráča v zornom kuželi (ak nie si schovaný!)
+    let seesPlayer = false;
+    if (!state.hiding && pDist < effectiveRange) {
+      const angleToPlayer = Math.atan2(toPx, toPz);
+      let aDiff = angleToPlayer - g.angle;
+      while (aDiff > Math.PI) aDiff -= Math.PI * 2;
+      while (aDiff < -Math.PI) aDiff += Math.PI * 2;
+
+      if (Math.abs(aDiff) < g.viewAngle || pDist < 2.2) {
+        if (hasLineOfSight(g.x, g.z, playerPos.x, playerPos.z)) {
+          seesPlayer = true;
+        }
+      }
+    }
+
+    // Ak si ťa všimne, ZAČNE ŤA NAHÁŇAŤ! Prežiješ iba ak sa schováš (E)!
+    if (seesPlayer) {
+      if (!g.chasing) {
+        sound.alert();
+        showBanner('POZOR! Naháňajú ťa! Schovaj sa (E): stromček / skriňa / posteľ!');
+      }
+      g.chasing = true;
+      g.alerted = true;
+      g.chaseLostTimer = 0;
+      g.lastKnownPlayer = { x: playerPos.x, z: playerPos.z };
+    } else if (g.chasing) {
+      if (state.hiding) {
+        g.chasing = false;
+        g.alerted = false;
+      } else {
+        g.chaseLostTimer += dt;
+        // Stále beží za poslednou známou pozíciou, kým sa neschováš
+        if (pDist < 18) g.lastKnownPlayer = { x: playerPos.x, z: playerPos.z };
+      }
+    }
+
+    // Cieľ pohybu: naháňačka / vyšetrovanie / hliadka
     let target = g.waypoints[g.wpIndex];
-    if (g.investigateTimer > 0 && g.investigateTarget) {
+    if (g.chasing && g.lastKnownPlayer) {
+      target = g.lastKnownPlayer;
+      anyChasing = true;
+    } else if (g.investigateTimer > 0 && g.investigateTarget) {
       target = g.investigateTarget;
       g.investigateTimer -= dt;
       if (g.investigateTimer <= 0) {
@@ -1235,22 +1321,21 @@ function updateGuards(dt) {
     const d = Math.hypot(dx, dz);
 
     if (d < 0.25) {
-      if (!g.investigateTarget && g.waypoints.length > 1) {
+      if (!g.chasing && !g.investigateTarget && g.waypoints.length > 1) {
         g.wpIndex = (g.wpIndex + 1) % g.waypoints.length;
       }
     } else {
       const targetAngle = Math.atan2(dx, dz);
-      // Plynulé otáčanie strážcu
       let diff = targetAngle - g.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      g.angle += diff * Math.min(1, dt * 4.5);
+      g.angle += diff * Math.min(1, dt * (g.chasing ? 7.5 : 4.5));
 
-      const moveSpeed = g.alerted ? g.speed * 1.18 : g.speed;
+      const moveSpeed = g.chasing ? g.speed * 1.52 : g.alerted ? g.speed * 1.18 : g.speed;
       const next = resolveCircleCollisions(
         g.x + (dx / d) * moveSpeed * dt,
         g.z + (dz / d) * moveSpeed * dt,
-        0.42
+        0.48
       );
       g.x = next.x;
       g.z = next.z;
@@ -1264,63 +1349,42 @@ function updateGuards(dt) {
     g.visibleToPlayer = visibleToPlayer;
     g.group.visible = visibleToPlayer;
 
-    // Plynulá animácia chôdze (hojdanie rúk a nôh)
+    // Plynulá animácia chôdze / behu (hojdanie rúk a nôh)
     if (g.parts) {
-      g.walkPhase += dt * (g.alerted ? 9.0 : 5.5);
-      const swing = Math.sin(g.walkPhase) * (d < 0.25 ? 0.05 : 0.45);
+      g.walkPhase += dt * (g.chasing ? 12.5 : g.alerted ? 9.0 : 5.5);
+      const swing = Math.sin(g.walkPhase) * (d < 0.25 ? 0.05 : g.chasing ? 0.72 : 0.45);
       g.parts.leftLeg.rotation.x = swing;
       g.parts.rightLeg.rotation.x = -swing;
       g.parts.leftArm.rotation.x = -swing * 0.85;
       g.parts.rightArm.rotation.x = swing * 0.85;
     }
 
-    // Detekcia hráča v zornom kuželi (ak nie si schovaný pod stromčekom!)
-    const toPx = playerPos.x - g.x;
-    const toPz = playerPos.z - g.z;
-    const pDist = Math.hypot(toPx, toPz);
-    const effectiveRange = state.sneaking ? g.viewDist * 0.85 : g.viewDist;
-
-    let seesPlayer = false;
-    if (!state.hiding && pDist < effectiveRange) {
-      const angleToPlayer = Math.atan2(toPx, toPz);
-      let aDiff = angleToPlayer - g.angle;
-      while (aDiff > Math.PI) aDiff -= Math.PI * 2;
-      while (aDiff < -Math.PI) aDiff += Math.PI * 2;
-
-      if (Math.abs(aDiff) < g.viewAngle || pDist < 1.1) {
-        if (hasLineOfSight(g.x, g.z, playerPos.x, playerPos.z)) {
-          seesPlayer = true;
-        }
-      }
-    }
-
-    if (seesPlayer) {
-      seenThisFrame = true;
-      if (!g.alerted) sound.alert();
-      g.alerted = true;
+    // Farba zorného kužeľa
+    if (g.chasing) {
       g.coneMat.color.setHex(0xef4444);
-      g.coneMat.opacity = 0.42;
-      // Čím bližšie si, tým rýchlejšie sa naplní odhalenie
-      const speedFactor = 0.95 + (1 - Math.min(1, pDist / effectiveRange)) * 1.4;
-      state.detection = Math.min(1, state.detection + dt * speedFactor);
-    } else {
-      g.alerted = false;
-      if (g.investigateTimer > 0) {
-        g.coneMat.color.setHex(0xf97316);
-        g.coneMat.opacity = 0.3;
-      } else {
-        g.coneMat.color.setHex(0xfacc15);
-        g.coneMat.opacity = 0.2;
+      g.coneMat.opacity = 0.46;
+      // Ak ťa pri naháňačke chytí (a nie si schovaný), prehral si!
+      if (!state.hiding && pDist < 1.55) {
+        triggerCaught();
+        return;
       }
+    } else if (g.investigateTimer > 0) {
+      g.coneMat.color.setHex(0xf97316);
+      g.coneMat.opacity = 0.3;
+    } else {
+      g.coneMat.color.setHex(0xfacc15);
+      g.coneMat.opacity = 0.2;
+      g.alerted = false;
     }
   }
 
-  if (!seenThisFrame) {
-    state.detection = Math.max(0, state.detection - dt * 0.55);
-  }
-
-  if (state.detection >= 1) {
-    triggerCaught();
+  if (anyChasing) {
+    state.detection = Math.min(1, state.detection + dt * 2.2);
+  } else {
+    state.detection = Math.max(0, state.detection - dt * 0.8);
+    if (state.giftsCollected < state.giftsTotal && !hudMessage.classList.contains('hidden')) {
+      hudMessage.classList.add('hidden');
+    }
   }
 }
 
@@ -1401,9 +1465,9 @@ function updateHud() {
   sneakVignette.style.opacity = state.hiding ? '0.95' : state.sneaking ? '0.65' : '0';
 
   hudMode.classList.remove('sneaking', 'sprinting');
-  if (state.hiding) {
+  if (state.hiding && state.hideSpot) {
     hudMode.classList.add('sneaking');
-    hudModeText.textContent = `SCHOVANÝ POD STROMČEKOM (${Math.max(0, state.hideTimer).toFixed(1)} s)`;
+    hudModeText.textContent = `SCHOVANÝ ${state.hideSpot.inside.toUpperCase()} (${Math.max(0, state.hideTimer).toFixed(1)} s)`;
   } else if (state.sprinting) {
     hudMode.classList.add('sprinting');
     hudModeText.textContent = `ŠPRINT! (${state.sprintStamina.toFixed(1)} s — veľmi hlučný)`;

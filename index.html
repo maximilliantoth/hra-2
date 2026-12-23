@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grinch Stealth 3D</title>
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
   <!-- Obrazovka s mapou 10 domov (Level Select) -->
@@ -49,7 +49,7 @@
       <span><kbd>Myš</kbd> rozhliadanie</span>
       <span><kbd>Shift</kbd> čupenie / sneaky (20 s)</span>
       <span><kbd>Space</kbd> šprint (5 s)</span>
-      <span><kbd>E</kbd> schovať sa pod stromček</span>
+      <span><kbd>E</kbd> úkryt: stromček / skriňa / posteľ (10 s)</span>
       <span><kbd>Esc</kbd> pauza / späť na mapu</span>
     </footer>
   </section>
@@ -134,7 +134,7 @@
     <div id="caught-overlay" class="overlay hidden">
       <div class="overlay-card danger">
         <h2>Chytili ťa!</h2>
-        <p>Obyvateľ domu ťa zbadal. Skús sa viac zakrádať cez <kbd>Shift</kbd> a sledovať ich svetlo na zemi.</p>
+        <p>Obyvateľ domu ťa dobehol! Keď si ťa všimnú, šprintuj cez <kbd>Space</kbd> a schovaj sa (<kbd>E</kbd>) pod stromček, do skrine alebo pod posteľ.</p>
         <button id="btn-retry" class="btn-primary">Skúsiť znova</button>
         <button id="btn-caught-map" class="btn-secondary">Späť na mapu</button>
       </div>
@@ -161,6 +161,6 @@
       }
     }
   </script>
-  <script type="module" src="js/game.js?v=18"></script>
+  <script type="module" src="js/game.js?v=19"></script>
 </body>
 </html>
