@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=10';
-import { sound } from './sound.js?v=10';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=10';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=10';
-import { createCharacter } from './characters.js?v=10';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=11';
+import { sound } from './sound.js?v=11';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=11';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=11';
+import { createCharacter } from './characters.js?v=11';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
