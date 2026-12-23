@@ -77,6 +77,48 @@ export function createSofaSet(style = 'brick') {
   mug.position.set(0.25, 0.53, 1.02);
   group.add(mug);
 
+  // Stojacia lampa vedľa gauča
+  const lampPole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.06, 1.75, 8),
+    chrome()
+  );
+  lampPole.position.set(-1.75, 0.88, -0.35);
+  group.add(lampPole);
+  const lampHead = new THREE.Mesh(
+    new THREE.ConeGeometry(0.28, 0.34, 12),
+    new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 0.7 })
+  );
+  lampHead.position.set(-1.75, 1.82, -0.35);
+  group.add(lampHead);
+
+  // Kvetináč s rastlinou na druhej strane gauča
+  const pot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.18, 0.42, 10),
+    new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 })
+  );
+  pot.position.set(1.78, 0.21, -0.35);
+  group.add(pot);
+  const plant = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.32, 0),
+    new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.85 })
+  );
+  plant.position.set(1.78, 0.62, -0.35);
+  group.add(plant);
+
+  // Obraz nad gaučom (na stene za ním)
+  const artFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 0.85, 0.06),
+    woodDark()
+  );
+  artFrame.position.set(0, 2.2, -0.68);
+  group.add(artFrame);
+  const artCanvas = new THREE.Mesh(
+    new THREE.BoxGeometry(1.24, 0.7, 0.07),
+    new THREE.MeshStandardMaterial({ color: style === 'villa' ? 0xfbbf24 : 0x38bdf8, roughness: 0.5 })
+  );
+  artCanvas.position.set(0, 2.2, -0.67);
+  group.add(artCanvas);
+
   return group;
 }
 
@@ -154,6 +196,34 @@ export function createKitchenSet(style = 'brick') {
   );
   ovenDoor.position.set(-0.78, 0.42, 0.56);
   group.add(ovenDoor);
+
+  // Obklad za linkou (backsplash)
+  const backsplash = new THREE.Mesh(
+    new THREE.BoxGeometry(3.0, 0.95, 0.08),
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 })
+  );
+  backsplash.position.set(0, 1.48, -0.54);
+  group.add(backsplash);
+
+  // Horné kuchynské skrinky
+  const upperCab = new THREE.Mesh(
+    new THREE.BoxGeometry(2.9, 0.85, 0.55),
+    cabMat
+  );
+  upperCab.position.set(0, 2.35, -0.32);
+  group.add(upperCab);
+
+  // Chladnička vedľa linky
+  const fridge = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 2.15, 0.95),
+    new THREE.MeshStandardMaterial({ color: style === 'villa' ? 0xe2e8f0 : 0xcbd5e1, metalness: 0.4, roughness: 0.35 })
+  );
+  fridge.position.set(2.0, 1.08, -0.08);
+  fridge.castShadow = true;
+  group.add(fridge);
+  const fridgeHandle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 0.06), handleMat);
+  fridgeHandle.position.set(1.66, 1.35, 0.43);
+  group.add(fridgeHandle);
 
   return group;
 }
@@ -339,6 +409,26 @@ export function createBedroomSet(style = 'brick') {
   );
   lampShade.position.set(1.42, 0.9, -0.82);
   group.add(lampShade);
+
+  // Koberec pri posteli
+  const bedRug = new THREE.Mesh(
+    new THREE.BoxGeometry(2.8, 0.04, 1.1),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.95 })
+  );
+  bedRug.position.set(0, 0.07, 1.25);
+  group.add(bedRug);
+
+  // Skriňa vedľa postele (šatník)
+  const wardrobe = new THREE.Mesh(
+    new THREE.BoxGeometry(1.15, 2.25, 0.65),
+    woodLight()
+  );
+  wardrobe.position.set(-1.75, 1.13, -0.85);
+  wardrobe.castShadow = true;
+  group.add(wardrobe);
+  const wHandle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.35, 0.05), chrome());
+  wHandle.position.set(-1.75, 1.2, -0.5);
+  group.add(wHandle);
 
   return group;
 }

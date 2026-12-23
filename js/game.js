@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=7';
-import { sound } from './sound.js?v=7';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=7';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=7';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=8';
+import { sound } from './sound.js?v=8';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=8';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=8';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -450,12 +450,35 @@ function buildLevel(level) {
         addSolidBox(x, z, 0.8, 0.8, true);
       } else if (ch === 'B' || ch === 'S' || ch === 'K' || ch === 'E' || ch === 'W' || ch === 'P') {
         const kindMap = { S: 'sofa', K: 'kitchen', E: 'dining', W: 'bathroom', P: 'bedroom' };
-        const { mesh } = ch === 'B'
+        const { kind, mesh } = ch === 'B'
           ? createFurnitureByIndex(furnitureCounter++, houseStyle)
           : createFurnitureByKind(kindMap[ch], houseStyle);
-        mesh.position.set(x, 0, z);
+
+        // Otoč a pritlač nábytok priamo k najbližšej stene (okrem jedálenského stola)!
+        let fx = x;
+        let fz = z;
+        let rotY = 0;
+        const wallDist = TILE / 2 - 0.85;
+        if (kind !== 'dining') {
+          if (gz > 0 && level.grid[gz - 1][gx] === '#') {
+            rotY = 0; // chrbát ku severnej stene (-Z)
+            fz = z - wallDist;
+          } else if (gz < rows - 1 && level.grid[gz + 1][gx] === '#') {
+            rotY = Math.PI; // chrbát k južnej stene (+Z)
+            fz = z + wallDist;
+          } else if (gx > 0 && level.grid[gz][gx - 1] === '#') {
+            rotY = Math.PI / 2; // chrbát k západnej stene (-X)
+            fx = x - wallDist;
+          } else if (gx < cols - 1 && level.grid[gz][gx + 1] === '#') {
+            rotY = -Math.PI / 2; // chrbát k východnej stene (+X)
+            fx = x + wallDist;
+          }
+        }
+
+        mesh.position.set(fx, 0, fz);
+        mesh.rotation.y = rotY;
         levelGroup.add(mesh);
-        addSolidBox(x, z, 1.35, 1.15, true);
+        addSolidBox(fx, fz, kind === 'dining' ? 1.15 : 1.35, kind === 'dining' ? 0.95 : 1.0, true);
       }
     }
   }
