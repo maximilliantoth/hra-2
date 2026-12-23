@@ -248,7 +248,7 @@ export function createCharacter(type = 'man') {
     group.add(hairTop, hairBack, hairL, hairR);
 
     addFacialFeatures(group, skinMat, 1.73, { eyebrowsColor: 0x78350f, rosy: true, earrings: true });
-  } else {
+  } else if (type === 'grandma') {
     // BABKA (grandma): sveter, biela zástera s vreckom, sivý drdol, okuliare, perly a palička!
     const cardiMat = std(0x0f766e, 0.85);
     const apronMat = std(0xf8fafc, 0.9);

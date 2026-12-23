@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=21';
-import { sound } from './sound.js?v=21';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=21';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=21';
-import { createCharacter } from './characters.js?v=21';
-import { createVillageMap3D } from './map3d.js?v=21';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=22';
+import { sound } from './sound.js?v=22';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=22';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=22';
+import { createCharacter } from './characters.js?v=22';
+import { createVillageMap3D } from './map3d.js?v=22';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
