@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=32';
-import { sound } from './sound.js?v=32';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=32';
-import { createFurnitureByIndex, createFurnitureByKind, createMallShelf, createCheckoutCounter, createMallDisplay } from './furniture.js?v=32';
-import { createCharacter } from './characters.js?v=32';
-import { createVillageMap3D } from './map3d.js?v=32';
+import { LEVELS } from './levels.js?v=33';
+import { sound } from './sound.js?v=33';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=33';
+import { createFurnitureByIndex, createFurnitureByKind, createMallShelf, createCheckoutCounter, createMallDisplay } from './furniture.js?v=33';
+import { createCharacter } from './characters.js?v=33';
+import { createVillageMap3D } from './map3d.js?v=33';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -190,42 +190,10 @@ function renderMap() {
   let completed = 0;
   let totalStars = 0;
 
-  LEVELS.forEach((level, idx) => {
-    const pos = MAP_POSITIONS[idx];
-    const unlocked = level.id <= state.progress.unlocked;
+  LEVELS.forEach((level) => {
     const stars = state.progress.stars[level.id] || 0;
     if (stars > 0) completed++;
     totalStars += stars;
-
-    const giftCount = countChars(level.grid, 'G');
-    const guardCount = level.guards.length;
-    const typeLabel = level.style === 'wood' ? 'Chata' : level.style === 'villa' ? 'Vila' : 'Dom';
-
-    const btn = document.createElement('button');
-    btn.className = 'house-node';
-    btn.style.left = `${pos.x}%`;
-    btn.style.top = `${pos.y}%`;
-    if (!unlocked) btn.classList.add('locked');
-    else if (stars > 0) btn.classList.add('completed');
-    else btn.classList.add('unlocked');
-
-    const starText = stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : unlocked ? '☆☆☆' : '🔒';
-    btn.innerHTML = `
-      ${getHouseSvg(level.style || 'brick', !unlocked)}
-      <div class="house-badge">
-        <div class="house-title">${typeLabel} ${level.id}</div>
-        <div class="house-meta">🎁 ${giftCount} · 👀 ${guardCount}</div>
-        <div class="house-stars">${starText}</div>
-      </div>
-    `;
-
-    btn.addEventListener('click', () => {
-      if (!unlocked) return;
-      sound.ensureContext();
-      startLevel(idx);
-    });
-
-    housesContainer.appendChild(btn);
   });
 
   completedCountEl.textContent = String(completed);
