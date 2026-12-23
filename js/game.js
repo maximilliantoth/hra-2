@@ -174,8 +174,8 @@ function initThree() {
   gameContainer.appendChild(renderer.domElement);
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b1830);
-  scene.fog = new THREE.Fog(0x0b1830, 14, 48);
+  scene.background = new THREE.Color(0x0b2e1a);
+  scene.fog = new THREE.Fog(0x0b2e1a, 14, 48);
 
   camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 100);
   camera.rotation.order = 'YXZ';
@@ -1092,7 +1092,11 @@ function drawMinimap() {
   minimapCtx.restore();
 }
 
-// Štart aplikácie
-initThree();
+// Štart aplikácie — najprv vždy zobrazíme mapu s 10 domami!
 renderMap();
+try {
+  initThree();
+} catch (err) {
+  console.error('Chyba pri štarte 3D (Three.js):', err);
+}
 requestAnimationFrame(animate);
