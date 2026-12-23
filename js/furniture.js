@@ -447,3 +447,132 @@ export function createFurnitureByIndex(index, style) {
   const kind = FURNITURE_TYPES[index % FURNITURE_TYPES.length];
   return createFurnitureByKind(kind, style);
 }
+
+// ============ OBCHODNÉ CENTRUM (Level 10): REGÁLY, POKLADNICE, PULTY ============
+
+export function createMallShelf() {
+  const group = new THREE.Group();
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 });
+  const shelfMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
+  const priceStripMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+
+  // Bočné stojky regálu
+  [-1.55, 1.55].forEach((sx) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.55, 1.05), metalMat);
+    post.position.set(sx, 1.28, 0);
+    post.castShadow = true;
+    group.add(post);
+  });
+
+  // Zadná stena regálu
+  const back = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.5, 0.08), metalMat);
+  back.position.set(0, 1.26, -0.46);
+  group.add(back);
+
+  // 4 police plné farebných škatúľ (tovar)
+  const productColors = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0xa855f7, 0x06b6d4, 0xf97316];
+  const shelfHeights = [0.32, 0.92, 1.52, 2.12];
+  shelfHeights.forEach((sy, levelIdx) => {
+    const board = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.08, 0.96), shelfMat);
+    board.position.set(0, sy, 0);
+    board.receiveShadow = true;
+    group.add(board);
+
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.05, 0.04), priceStripMat);
+    strip.position.set(0, sy - 0.01, 0.49);
+    group.add(strip);
+
+    // Škatule s tovarom na každej polici
+    for (let i = -2; i <= 2; i++) {
+      const col = productColors[(levelIdx * 3 + i + 10) % productColors.length];
+      const h = 0.28 + ((levelIdx + i + 5) % 3) * 0.08;
+      const item = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, h, 0.56),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.48 })
+      );
+      item.position.set(i * 0.56, sy + 0.04 + h / 2, 0.04);
+      item.castShadow = true;
+      group.add(item);
+    }
+  });
+
+  return group;
+}
+
+export function createCheckoutCounter() {
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+  const topMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35 });
+  const beltMat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.85 });
+  const screenMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+  // Hlavné telo pokladnice
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.92, 1.05), bodyMat);
+  base.position.set(0, 0.46, 0);
+  base.castShadow = true;
+  group.add(base);
+
+  // Horná doska + čierny pás (conveyor belt)
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.08, 1.12), topMat);
+  top.position.set(0, 0.96, 0);
+  group.add(top);
+
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.03, 0.68), beltMat);
+  belt.position.set(-0.48, 1.02, 0);
+  group.add(belt);
+
+  // Monitor pokladnice na stojane
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.55, 8), chrome());
+  stand.position.set(0.75, 1.24, -0.22);
+  const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.42, 0.08), bodyMat);
+  monitor.position.set(0.75, 1.56, -0.22);
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.32, 0.09), screenMat);
+  screen.position.set(0.75, 1.56, -0.21);
+  group.add(stand, monitor, screen);
+
+  // Zásuvka na peniaze
+  const drawer = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.16, 0.52), chrome());
+  drawer.position.set(0.75, 1.08, 0.18);
+  group.add(drawer);
+
+  // Zelený stĺpik s číslom pokladnice
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.1, 8), chrome());
+  pole.position.set(1.25, 1.98, -0.35);
+  const sign = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.34, 0.12),
+    new THREE.MeshBasicMaterial({ color: 0x22c55e })
+  );
+  sign.position.set(1.25, 3.0, -0.35);
+  group.add(pole, sign);
+
+  return group;
+}
+
+export function createMallDisplay() {
+  const group = new THREE.Group();
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
+  const neonMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+  const podium = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.72, 1.8), baseMat);
+  podium.position.y = 0.36;
+  podium.castShadow = true;
+  group.add(podium);
+
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.08, 1.88), neonMat);
+  trim.position.y = 0.7;
+  group.add(trim);
+
+  // Vystavený tovar na ostrovčeku
+  const colors = [0xef4444, 0xfbbf24, 0x22c55e, 0xa855f7];
+  [[-0.7, -0.35], [0.7, -0.35], [-0.7, 0.35], [0.7, 0.35]].forEach(([dx, dz], idx) => {
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 0.62 + (idx % 2) * 0.22, 0.6),
+      new THREE.MeshStandardMaterial({ color: colors[idx], roughness: 0.42 })
+    );
+    box.position.set(dx, 1.05 + (idx % 2) * 0.11, dz);
+    box.castShadow = true;
+    group.add(box);
+  });
+
+  return group;
+}

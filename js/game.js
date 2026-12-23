@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=26';
-import { sound } from './sound.js?v=26';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=26';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=26';
-import { createCharacter } from './characters.js?v=26';
-import { createVillageMap3D } from './map3d.js?v=26';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=27';
+import { sound } from './sound.js?v=27';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=27';
+import { createFurnitureByIndex, createFurnitureByKind, createMallShelf, createCheckoutCounter, createMallDisplay } from './furniture.js?v=27';
+import { createCharacter } from './characters.js?v=27';
+import { createVillageMap3D } from './map3d.js?v=27';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -576,6 +576,36 @@ function buildLevel(level) {
         hideSpots.push({ x, z, kind: 'tree', label: 'pod stromček', inside: 'pod stromčekom', eyeY: 0.82, radius: 3.9 });
         addSolidBox(x, z, 0.9, 0.9, true);
       } else if (ch === 'B' || ch === 'S' || ch === 'K' || ch === 'E' || ch === 'W' || ch === 'P') {
+        // V obchodnom centre (mall) namiesto bytového nábytku dáme regály, pokladnice a pulty!
+        if (houseStyle === 'mall') {
+          let mallMesh;
+          let hideKind = null;
+          if (ch === 'W') {
+            mallMesh = createCheckoutCounter();
+          } else if (ch === 'E') {
+            mallMesh = createMallDisplay();
+          } else {
+            mallMesh = createMallShelf();
+            hideKind = 'shelf';
+          }
+          mallMesh.scale.set(1.25, 1.25, 1.25);
+          mallMesh.position.set(x, 0, z);
+          levelGroup.add(mallMesh);
+          addSolidBox(x, z, ch === 'W' ? 1.85 : 1.95, ch === 'W' ? 0.72 : 0.72, true);
+          if (hideKind === 'shelf') {
+            hideSpots.push({
+              x,
+              z,
+              kind: 'wardrobe',
+              label: 'za regál',
+              inside: 'za regálom',
+              eyeY: 1.08,
+              radius: 3.9,
+            });
+          }
+          continue;
+        }
+
         const kindMap = { S: 'sofa', K: 'kitchen', E: 'dining', W: 'bathroom', P: 'bedroom' };
         const { kind, mesh } = ch === 'B'
           ? createFurnitureByIndex(furnitureCounter++, houseStyle)
