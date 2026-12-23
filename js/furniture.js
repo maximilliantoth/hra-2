@@ -1,0 +1,355 @@
+import * as THREE from 'three';
+
+// Detailný 3D nábytok pre izby: gauč, kuchyňa, stôl so stoličkami, kúpeľňa a spálňa.
+
+const woodDark = () => new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78 });
+const woodLight = () => new THREE.MeshStandardMaterial({ color: 0x9c6b43, roughness: 0.72 });
+const whiteCeramic = () => new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.08 });
+const chrome = () => new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.85 });
+
+export function createSofaSet(style = 'brick') {
+  const group = new THREE.Group();
+  const fabricColor = style === 'villa' ? 0xe2e8f0 : style === 'wood' ? 0x15803d : 0x2563eb;
+  const pillowColor = style === 'villa' ? 0xfbbf24 : 0xef4444;
+  const fabric = new THREE.MeshStandardMaterial({ color: fabricColor, roughness: 0.88 });
+  const pillowMat = new THREE.MeshStandardMaterial({ color: pillowColor, roughness: 0.8 });
+  const legMat = woodDark();
+
+  // Koberec pod gaučom
+  const rug = new THREE.Mesh(
+    new THREE.BoxGeometry(3.4, 0.04, 2.8),
+    new THREE.MeshStandardMaterial({ color: style === 'villa' ? 0xfef3c7 : 0x7f1d1d, roughness: 0.96 })
+  );
+  rug.position.y = 0.02;
+  group.add(rug);
+
+  // Nôžky
+  [[-1.1, -0.45], [1.1, -0.45], [-1.1, 0.45], [1.1, 0.45]].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.18, 8), legMat);
+    leg.position.set(lx, 0.09, lz);
+    group.add(leg);
+  });
+
+  // Sedacia časť (2 vankúše)
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.34, 1.15), fabric);
+  base.position.set(0, 0.34, 0);
+  base.castShadow = true;
+  group.add(base);
+
+  // Operadlo
+  const back = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.72, 0.28), fabric);
+  back.position.set(0, 0.74, -0.44);
+  back.castShadow = true;
+  group.add(back);
+
+  // Opierky na ruky
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.56, 1.15), fabric);
+  armL.position.set(-1.26, 0.52, 0);
+  const armR = armL.clone();
+  armR.position.x = 1.26;
+  group.add(armL, armR);
+
+  // Dekoračné vankúšiky
+  const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.18), pillowMat);
+  p1.position.set(-0.78, 0.68, -0.2);
+  p1.rotation.z = 0.18;
+  const p2 = p1.clone();
+  p2.position.x = 0.78;
+  p2.rotation.z = -0.18;
+  group.add(p1, p2);
+
+  // Malý konferenčný stolík pred gaučom
+  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.75), woodLight());
+  tableTop.position.set(0, 0.42, 1.05);
+  tableTop.castShadow = true;
+  group.add(tableTop);
+  [[-0.55, 0.78], [0.55, 0.78], [-0.55, 1.32], [0.55, 1.32]].forEach(([tx, tz]) => {
+    const tLeg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.4, 0.08), legMat);
+    tLeg.position.set(tx, 0.2, tz);
+    group.add(tLeg);
+  });
+
+  // Hrnček na stolíku
+  const mug = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.07, 0.06, 0.14, 10),
+    whiteCeramic()
+  );
+  mug.position.set(0.25, 0.53, 1.02);
+  group.add(mug);
+
+  return group;
+}
+
+export function createKitchenSet(style = 'brick') {
+  const group = new THREE.Group();
+  const cabinetColor = style === 'villa' ? 0xf8fafc : style === 'wood' ? 0x92400e : 0x334155;
+  const counterColor = style === 'villa' ? 0xfde68a : 0xd6d3d1;
+  const cabMat = new THREE.MeshStandardMaterial({ color: cabinetColor, roughness: 0.6 });
+  const topMat = new THREE.MeshStandardMaterial({ color: counterColor, roughness: 0.35 });
+  const handleMat = chrome();
+
+  // Spodná linka
+  const counterBase = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.92, 1.1), cabMat);
+  counterBase.position.set(0, 0.46, 0);
+  counterBase.castShadow = true;
+  group.add(counterBase);
+
+  // Pracovná doska
+  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.1, 1.18), topMat);
+  counterTop.position.set(0, 0.97, 0);
+  group.add(counterTop);
+
+  // Dvierka a úchytky
+  for (let i = -1; i <= 1; i++) {
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.06), handleMat);
+    handle.position.set(i * 0.85, 0.72, 0.58);
+    group.add(handle);
+  }
+
+  // Sporák (čierna platňa + 4 horáky)
+  const stove = new THREE.Mesh(
+    new THREE.BoxGeometry(0.86, 0.03, 0.76),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3 })
+  );
+  stove.position.set(-0.78, 1.03, 0);
+  group.add(stove);
+
+  [[-0.98, -0.18], [-0.58, -0.18], [-0.98, 0.18], [-0.58, 0.18]].forEach(([bx, bz]) => {
+    const burner = new THREE.Mesh(
+      new THREE.TorusGeometry(0.11, 0.02, 6, 12),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.5 })
+    );
+    burner.rotation.x = Math.PI / 2;
+    burner.position.set(bx, 1.05, bz);
+    group.add(burner);
+  });
+
+  // Hrniec na sporáku
+  const pot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.16, 0.24, 12),
+    handleMat
+  );
+  pot.position.set(-0.98, 1.17, -0.18);
+  group.add(pot);
+
+  // Drez a batéria
+  const sink = new THREE.Mesh(
+    new THREE.BoxGeometry(0.7, 0.05, 0.58),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.25 })
+  );
+  sink.position.set(0.72, 1.03, 0);
+  group.add(sink);
+
+  const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.36, 8), handleMat);
+  faucet.position.set(0.72, 1.2, -0.32);
+  group.add(faucet);
+  const spout = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), handleMat);
+  spout.position.set(0.72, 1.36, -0.2);
+  group.add(spout);
+
+  // Rúra (dvierka spredu)
+  const ovenDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.76, 0.56, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25 })
+  );
+  ovenDoor.position.set(-0.78, 0.42, 0.56);
+  group.add(ovenDoor);
+
+  return group;
+}
+
+export function createDiningSet() {
+  const group = new THREE.Group();
+  const topMat = woodLight();
+  const legMat = woodDark();
+
+  // Veľký jedálenský stôl
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.12, 1.35), topMat);
+  top.position.set(0, 0.84, 0);
+  top.castShadow = true;
+  group.add(top);
+
+  [[-0.86, -0.52], [0.86, -0.52], [-0.86, 0.52], [0.86, 0.52]].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.82, 0.11), legMat);
+    leg.position.set(lx, 0.41, lz);
+    group.add(leg);
+  });
+
+  // Sviečka / dekorácia uprostred stola
+  const plate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.18, 0.05, 12),
+    whiteCeramic()
+  );
+  plate.position.set(0, 0.93, 0);
+  group.add(plate);
+  const candle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 0.24, 10),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 })
+  );
+  candle.position.set(0, 1.07, 0);
+  group.add(candle);
+  const flame = new THREE.Mesh(
+    new THREE.SphereGeometry(0.045, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfde047 })
+  );
+  flame.position.set(0, 1.23, 0);
+  group.add(flame);
+
+  // 4 stoličky okolo stola
+  function addChair(cx, cz, rotY) {
+    const c = new THREE.Group();
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.56), topMat);
+    seat.position.y = 0.48;
+    c.add(seat);
+
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.52, 0.08), legMat);
+    back.position.set(0, 0.78, -0.24);
+    c.add(back);
+
+    [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]].forEach(([x, z]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.48, 0.07), legMat);
+      leg.position.set(x, 0.24, z);
+      c.add(leg);
+    });
+
+    c.position.set(cx, 0, cz);
+    c.rotation.y = rotY;
+    group.add(c);
+  }
+
+  addChair(-0.55, -0.95, 0);
+  addChair(0.55, -0.95, 0);
+  addChair(-0.55, 0.95, Math.PI);
+  addChair(0.55, 0.95, Math.PI);
+
+  return group;
+}
+
+export function createBathroomSet() {
+  const group = new THREE.Group();
+  const tubMat = whiteCeramic();
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    roughness: 0.12,
+    transparent: true,
+    opacity: 0.78,
+  });
+  const metal = chrome();
+
+  // Dlaždičková podložka pod kúpeľňou
+  const tile = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 0.04, 2.7),
+    new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.45 })
+  );
+  tile.position.y = 0.02;
+  group.add(tile);
+
+  // Vaňa
+  const tubOuter = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.62, 0.95), tubMat);
+  tubOuter.position.set(-0.35, 0.33, -0.55);
+  tubOuter.castShadow = true;
+  group.add(tubOuter);
+
+  const tubWater = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.06, 0.68), waterMat);
+  tubWater.position.set(-0.35, 0.63, -0.55);
+  group.add(tubWater);
+
+  const faucet = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.26, 0.12), metal);
+  faucet.position.set(-1.18, 0.74, -0.55);
+  group.add(faucet);
+
+  // Umývadlo na skrinke
+  const vanity = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.78, 0.62), woodLight());
+  vanity.position.set(0.9, 0.4, -0.55);
+  group.add(vanity);
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.16, 14), tubMat);
+  basin.position.set(0.9, 0.85, -0.55);
+  group.add(basin);
+
+  // Zrkadlo nad umývadlom
+  const mirror = new THREE.Mesh(
+    new THREE.BoxGeometry(0.75, 0.68, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.85, roughness: 0.1 })
+  );
+  mirror.position.set(0.9, 1.48, -0.82);
+  group.add(mirror);
+
+  // WC
+  const toiletBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.44, 12), tubMat);
+  toiletBase.position.set(-0.9, 0.24, 0.75);
+  group.add(toiletBase);
+  const toiletTank = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.22), tubMat);
+  toiletTank.position.set(-0.9, 0.58, 0.5);
+  group.add(toiletTank);
+
+  return group;
+}
+
+export function createBedroomSet(style = 'brick') {
+  const group = new THREE.Group();
+  const frameMat = woodDark();
+  const blanketColor = style === 'villa' ? 0xf59e0b : style === 'wood' ? 0xb91c1c : 0x4f46e5;
+  const mattressMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
+  const blanketMat = new THREE.MeshStandardMaterial({ color: blanketColor, roughness: 0.88 });
+
+  // Rám postele
+  const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.34, 2.35), frameMat);
+  bedFrame.position.set(0, 0.19, 0);
+  bedFrame.castShadow = true;
+  group.add(bedFrame);
+
+  // Čelo postele
+  const headboard = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.05, 0.16), frameMat);
+  headboard.position.set(0, 0.68, -1.12);
+  group.add(headboard);
+
+  // Matrac
+  const mattress = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.22, 2.16), mattressMat);
+  mattress.position.set(0, 0.46, 0.04);
+  group.add(mattress);
+
+  // Perina
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.2, 1.48), blanketMat);
+  blanket.position.set(0, 0.56, 0.38);
+  group.add(blanket);
+
+  // 2 vankúše
+  const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.42), mattressMat);
+  p1.position.set(-0.46, 0.64, -0.78);
+  const p2 = p1.clone();
+  p2.position.x = 0.46;
+  group.add(p1, p2);
+
+  // Nočný stolík a lampa
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.54), woodLight());
+  stand.position.set(1.42, 0.28, -0.82);
+  group.add(stand);
+
+  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.24, 10), chrome());
+  lampBase.position.set(1.42, 0.68, -0.82);
+  group.add(lampBase);
+
+  const lampShade = new THREE.Mesh(
+    new THREE.ConeGeometry(0.22, 0.26, 12),
+    new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      emissive: 0xfbbf24,
+      emissiveIntensity: 0.75,
+    })
+  );
+  lampShade.position.set(1.42, 0.9, -0.82);
+  group.add(lampShade);
+
+  return group;
+}
+
+const FURNITURE_TYPES = ['sofa', 'kitchen', 'dining', 'bathroom', 'bedroom'];
+
+export function createFurnitureByIndex(index, style) {
+  const kind = FURNITURE_TYPES[index % FURNITURE_TYPES.length];
+  if (kind === 'sofa') return { kind, mesh: createSofaSet(style) };
+  if (kind === 'kitchen') return { kind, mesh: createKitchenSet(style) };
+  if (kind === 'dining') return { kind, mesh: createDiningSet() };
+  if (kind === 'bathroom') return { kind, mesh: createBathroomSet() };
+  return { kind, mesh: createBedroomSet(style) };
+}

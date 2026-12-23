@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LEVELS, MAP_POSITIONS } from './levels.js';
 import { sound } from './sound.js';
 import { createWallTexture, createWindowViewTexture } from './textures.js';
+import { createFurnitureByIndex } from './furniture.js';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -297,6 +298,7 @@ function buildLevel(level) {
   const boxMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 });
   const treeMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.9 });
+  let furnitureCounter = 0;
 
   const isInsideFloor = (xIdx, zIdx) => {
     if (zIdx < 0 || zIdx >= rows || xIdx < 0 || xIdx >= cols) return false;
@@ -447,12 +449,10 @@ function buildLevel(level) {
         levelGroup.add(treeGroup);
         addSolidBox(x, z, 0.8, 0.8, true);
       } else if (ch === 'B') {
-        const box = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.35, 1.65), boxMat);
-        box.position.set(x, 0.68, z);
-        box.castShadow = true;
-        box.receiveShadow = true;
-        levelGroup.add(box);
-        addSolidBox(x, z, 0.86, 0.86, true);
+        const { mesh } = createFurnitureByIndex(furnitureCounter++, houseStyle);
+        mesh.position.set(x, 0, z);
+        levelGroup.add(mesh);
+        addSolidBox(x, z, 1.35, 1.15, true);
       }
     }
   }
