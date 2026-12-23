@@ -406,11 +406,33 @@ kbd {
 }
 
 #noise-bar,
-#detection-bar {
+#detection-bar,
+#sneak-bar,
+#sprint-bar {
   height: 100%;
   width: 0%;
   border-radius: 999px;
   transition: width 0.08s linear;
+}
+
+#sneak-bar {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+  width: 100%;
+}
+
+#sprint-bar {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  width: 100%;
+}
+
+.mode-pill.sprinting {
+  border-color: rgba(56, 189, 248, 0.75);
+  color: #bae6fd;
+}
+
+.mode-pill.sprinting .dot {
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
 }
 
 #noise-bar {

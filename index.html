@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grinch Stealth 3D</title>
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
   <!-- Obrazovka s mapou 10 domov (Level Select) -->
@@ -47,7 +47,8 @@
     <footer class="map-controls-tip">
       <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> pohyb</span>
       <span><kbd>Myš</kbd> rozhliadanie</span>
-      <span><kbd>Shift</kbd> sneaky mode (tiché zakrádanie)</span>
+      <span><kbd>Shift</kbd> čupenie / sneaky (20 s)</span>
+      <span><kbd>Space</kbd> šprint (5 s)</span>
       <span><kbd>E</kbd> schovať sa pod stromček</span>
       <span><kbd>Esc</kbd> pauza / späť na mapu</span>
     </footer>
@@ -93,6 +94,14 @@
         <span id="hud-mode-text">Chôdza (hlučná) — podrž SHIFT pre Sneaky mode</span>
       </div>
       <div class="hud-pill noise-pill">
+        <span>Čupenie <strong id="sneak-sec">20s</strong></span>
+        <div class="bar-track"><div id="sneak-bar"></div></div>
+      </div>
+      <div class="hud-pill noise-pill">
+        <span>Šprint <strong id="sprint-sec">5s</strong></span>
+        <div class="bar-track"><div id="sprint-bar"></div></div>
+      </div>
+      <div class="hud-pill noise-pill">
         <span>Hluk</span>
         <div class="bar-track"><div id="noise-bar"></div></div>
       </div>
@@ -113,8 +122,8 @@
         <div class="controls-grid">
           <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> pohyb</div>
           <div><kbd>Myš</kbd> rozhliadanie</div>
-          <div><kbd>Shift</kbd> sneaky mode</div>
-          <div><kbd>←</kbd><kbd>→</kbd> otáčanie (záloha)</div>
+          <div><kbd>Shift</kbd> čupenie (20 s)</div>
+          <div><kbd>Space</kbd> šprint (5 s)</div>
         </div>
         <button id="btn-play" class="btn-primary">Začať lúpež</button>
         <button id="btn-overlay-map" class="btn-secondary">Späť na mapu</button>
@@ -152,6 +161,6 @@
       }
     }
   </script>
-  <script type="module" src="js/game.js?v=17"></script>
+  <script type="module" src="js/game.js?v=18"></script>
 </body>
 </html>

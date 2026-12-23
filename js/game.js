@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=17';
-import { sound } from './sound.js?v=17';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=17';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=17';
-import { createCharacter } from './characters.js?v=17';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=18';
+import { sound } from './sound.js?v=18';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=18';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=18';
+import { createCharacter } from './characters.js?v=18';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -11,6 +11,9 @@ const STAND_EYE_Y = 1.72;
 const SNEAK_EYE_Y = 1.02;
 const WALK_SPEED = 7.5;
 const SNEAK_SPEED = 4.2;
+const SPRINT_SPEED = 11.8;
+const MAX_SNEAK_TIME = 20.0;
+const MAX_SPRINT_TIME = 5.0;
 const STORAGE_KEY = 'grinch_stealth_progress_v1';
 
 // ====== STAV HRY (Game State) ======
@@ -28,6 +31,9 @@ const state = {
   yaw: 0,
   pitch: -0.05,
   sneaking: false,
+  sprinting: false,
+  sneakStamina: MAX_SNEAK_TIME,
+  sprintStamina: MAX_SPRINT_TIME,
   hiding: false,
   hideTimer: 0,
   hideCooldown: 0,
@@ -81,6 +87,10 @@ const hudMessage = document.getElementById('hud-message');
 const hidePrompt = document.getElementById('hide-prompt');
 const noiseBar = document.getElementById('noise-bar');
 const detectionBar = document.getElementById('detection-bar');
+const sneakBar = document.getElementById('sneak-bar');
+const sprintBar = document.getElementById('sprint-bar');
+const sneakSecEl = document.getElementById('sneak-sec');
+const sprintSecEl = document.getElementById('sprint-sec');
 const dangerVignette = document.getElementById('danger-vignette');
 const sneakVignette = document.getElementById('sneak-vignette');
 const minimap = document.getElementById('minimap');
@@ -628,6 +638,10 @@ function buildLevel(level) {
   state.hideTimer = 0;
   state.hideCooldown = 0;
   state.hideTree = null;
+  state.sneakStamina = MAX_SNEAK_TIME;
+  state.sprintStamina = MAX_SPRINT_TIME;
+  state.sprinting = false;
+  state.sneaking = false;
   state.ended = false;
   hidePrompt.classList.add('hidden');
   updateHud();
@@ -1025,8 +1039,8 @@ function updatePlayer(dt) {
     hidePrompt.classList.add('hidden');
   }
 
-  const sneaking = state.keys.has('ShiftLeft') || state.keys.has('ShiftRight');
-  state.sneaking = sneaking;
+  const wantSneak = state.keys.has('ShiftLeft') || state.keys.has('ShiftRight');
+  const wantSprint = state.keys.has('Space');
 
   const forwardX = -Math.sin(state.yaw);
   const forwardZ = -Math.cos(state.yaw);
@@ -1054,10 +1068,32 @@ function updatePlayer(dt) {
 
   const mag = Math.hypot(moveX, moveZ);
   const moving = mag > 0.01;
+
+  // Čupenie (Shift) — max 20 sekúnd, potom sa pomaly dobíja
+  let sneaking = false;
+  if (wantSneak && state.sneakStamina > 0.05) {
+    sneaking = true;
+    state.sneakStamina = Math.max(0, state.sneakStamina - dt);
+  } else if (!wantSneak) {
+    state.sneakStamina = Math.min(MAX_SNEAK_TIME, state.sneakStamina + dt * 2.5);
+  }
+
+  // Šprint (Space / medzerník) — max 5 sekúnd, rýchly ale veľmi hlučný!
+  let sprinting = false;
+  if (!sneaking && wantSprint && moving && state.sprintStamina > 0.05) {
+    sprinting = true;
+    state.sprintStamina = Math.max(0, state.sprintStamina - dt);
+  } else if (!wantSprint) {
+    state.sprintStamina = Math.min(MAX_SPRINT_TIME, state.sprintStamina + dt * 1.1);
+  }
+
+  state.sneaking = sneaking;
+  state.sprinting = sprinting;
+
   if (moving) {
     moveX /= mag;
     moveZ /= mag;
-    const speed = sneaking ? SNEAK_SPEED : WALK_SPEED;
+    const speed = sprinting ? SPRINT_SPEED : sneaking ? SNEAK_SPEED : WALK_SPEED;
     const resolved = resolveCircleCollisions(
       playerPos.x + moveX * speed * dt,
       playerPos.z + moveZ * speed * dt,
@@ -1070,12 +1106,19 @@ function updatePlayer(dt) {
     state.stepTimer -= dt;
     if (state.stepTimer <= 0) {
       sound.step(sneaking);
-      state.stepTimer = sneaking ? 0.48 : 0.31;
+      state.stepTimer = sprinting ? 0.2 : sneaking ? 0.48 : 0.31;
     }
-    const targetNoise = sneaking ? 0.16 : 0.85;
+    const targetNoise = sprinting ? 1.0 : sneaking ? 0.16 : 0.72;
     state.noise += (targetNoise - state.noise) * Math.min(1, dt * 8);
   } else {
     state.noise = Math.max(0, state.noise - dt * 2.5);
+  }
+
+  // Dynamický uhol pohľadu (FOV) pri šprinte
+  const targetFov = sprinting ? 80 : 72;
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 9);
+    camera.updateProjectionMatrix();
   }
 
   // Plynulé zníženie kamery v Sneaky mode
@@ -1166,9 +1209,10 @@ function updateGuards(dt) {
   let seenThisFrame = false;
 
   for (const g of guards) {
-    // Reakcia na hluk, ak hráč beží bez Shiftu blízko
+    // Reakcia na hluk (šprint je počuť z väčšej diaľky!)
     const distToPlayer = Math.hypot(playerPos.x - g.x, playerPos.z - g.z);
-    if (state.noise > 0.5 && distToPlayer < 9.5 && !g.alerted) {
+    const hearRange = state.sprinting ? 13.0 : 9.5;
+    if (state.noise > 0.5 && distToPlayer < hearRange && !g.alerted) {
       if (hasLineOfSight(g.x, g.z, playerPos.x, playerPos.z)) {
         g.investigateTarget = { x: playerPos.x, z: playerPos.z };
         g.investigateTimer = 2.0;
@@ -1349,18 +1393,25 @@ function updateHud() {
   hudTimer.textContent = formatTime(state.elapsed);
   noiseBar.style.width = `${Math.round(state.noise * 100)}%`;
   detectionBar.style.width = `${Math.round(state.detection * 100)}%`;
+  sneakBar.style.width = `${Math.round((state.sneakStamina / MAX_SNEAK_TIME) * 100)}%`;
+  sprintBar.style.width = `${Math.round((state.sprintStamina / MAX_SPRINT_TIME) * 100)}%`;
+  sneakSecEl.textContent = `${state.sneakStamina.toFixed(1)}s`;
+  sprintSecEl.textContent = `${state.sprintStamina.toFixed(1)}s`;
   dangerVignette.style.opacity = String(state.detection * 0.95);
   sneakVignette.style.opacity = state.hiding ? '0.95' : state.sneaking ? '0.65' : '0';
 
+  hudMode.classList.remove('sneaking', 'sprinting');
   if (state.hiding) {
     hudMode.classList.add('sneaking');
     hudModeText.textContent = `SCHOVANÝ POD STROMČEKOM (${Math.max(0, state.hideTimer).toFixed(1)} s)`;
+  } else if (state.sprinting) {
+    hudMode.classList.add('sprinting');
+    hudModeText.textContent = `ŠPRINT! (${state.sprintStamina.toFixed(1)} s — veľmi hlučný)`;
   } else if (state.sneaking) {
     hudMode.classList.add('sneaking');
-    hudModeText.textContent = 'SNEAKY MODE (tichá chôdza)';
+    hudModeText.textContent = `ČUPENIE / SNEAKY (${state.sneakStamina.toFixed(1)} s)`;
   } else {
-    hudMode.classList.remove('sneaking');
-    hudModeText.textContent = 'Chôdza (hlučná) — podrž SHIFT pre Sneaky mode';
+    hudModeText.textContent = 'Chôdza — SHIFT čupenie (20 s) · SPACE šprint (5 s)';
   }
 }
 
