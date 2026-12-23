@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sound } from './sound.js?v=42';
+import { sound } from './sound.js?v=43';
 
 // SIDE QUEST: Santov dom — 3D prestrelka na 2 poschodiach so širokými schodmi!
 // Ľavé tlačidlo myši = streľba, pravé = mierenie (ADS), WASD = pohyb, Esc = pauza.
@@ -243,11 +243,20 @@ export function createSantaQuest(container, onExitToMap) {
   const goldMat = std(0xfbbf24, 0.25, 0.85);
   const whiteTrim = std(0xf8fafc, 0.8);
 
+  // Zoznam pevných povrchov (steny + podlaha 2. poschodia), cez ktoré elfovia NESMÚ hádzať!
+  const blockers = [];
+
   // Prízemie
   const groundFloor = new THREE.Mesh(new THREE.BoxGeometry(HALL_W, 0.3, HALL_D), woodFloorMat);
   groundFloor.position.y = -0.15;
   groundFloor.receiveShadow = true;
   scene.add(groundFloor);
+  blockers.push(groundFloor);
+
+  // Červený vianočný koberec v strede prízemia
+  const centerRug = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.06, 7.2), carpetMat);
+  centerRug.position.set(0, 0.03, 7.8);
+  scene.add(centerRug);
 
   // Vonkajšie steny (výška 11 m na 2 poschodia)
   const wallH = 11;
@@ -263,30 +272,85 @@ export function createSantaQuest(container, onExitToMap) {
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = wallH;
   scene.add(backWall, frontWall, leftWall, rightWall, ceiling);
+  blockers.push(backWall, frontWall, leftWall, rightWall);
+
+  // Veľký krištáľový/zlatý luster visiaci zo stropu
+  const chandelier = new THREE.Group();
+  const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 8), goldMat);
+  chain.position.y = wallH - 1.1;
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.12, 8, 24), goldMat);
+  wheel.rotation.x = Math.PI / 2;
+  wheel.position.y = wallH - 2.3;
+  chandelier.add(chain, wheel);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    bulb.position.set(Math.cos(a) * 2.1, wallH - 2.1, Math.sin(a) * 2.1);
+    chandelier.add(bulb);
+  }
+  scene.add(chandelier);
+
+  // Svietiace vianočné okná na bočných stenách (s mriežkou a zlatým rámom)
+  const nightWinMat = new THREE.MeshBasicMaterial({ color: 0x0c4a6e });
+  [-1, 1].forEach((side) => {
+    [-7.5, 0, 7.5].forEach((wz) => {
+      [2.6, FLOOR_H + 2.7].forEach((wy) => {
+        const wFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.8, 3.0), goldMat);
+        wFrame.position.set(side * (HALL_W / 2 - 0.32), wy, wz);
+        const wPane = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.4, 2.6), nightWinMat);
+        wPane.position.set(side * (HALL_W / 2 - 0.32), wy, wz);
+        scene.add(wFrame, wPane);
+      });
+    });
+  });
 
   // 2. poschodie — zadná galéria + bočné balkóny!
-  const upperBack = new THREE.Mesh(new THREE.BoxGeometry(HALL_W, 0.45, 8.5), woodFloorMat);
-  upperBack.position.set(0, FLOOR_H - 0.22, -HALL_D / 2 + 4.25);
+  const upperBack = new THREE.Mesh(new THREE.BoxGeometry(HALL_W, 0.55, 8.5), woodFloorMat);
+  upperBack.position.set(0, FLOOR_H - 0.27, -HALL_D / 2 + 4.25);
   upperBack.receiveShadow = true;
   scene.add(upperBack);
+  blockers.push(upperBack);
 
+  const lightColors = [0xef4444, 0xfde047, 0x22c55e, 0x38bdf8];
   [-1, 1].forEach((side) => {
-    const balcony = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.45, 9.2), woodFloorMat);
-    balcony.position.set(side * (HALL_W / 2 - 2.8), FLOOR_H - 0.22, -0.1);
+    const balcony = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.55, 9.2), woodFloorMat);
+    balcony.position.set(side * (HALL_W / 2 - 2.8), FLOOR_H - 0.27, -0.1);
     balcony.receiveShadow = true;
     scene.add(balcony);
+    blockers.push(balcony);
 
-    // Zlaté zábradlie na balkóne
+    // Zlaté zábradlie na balkóne + vianočné svetielka
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 9.2), goldMat);
     rail.position.set(side * (HALL_W / 2 - 5.5), FLOOR_H + 0.58, -0.1);
     scene.add(rail);
+
+    for (let i = -4; i <= 4; i++) {
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 8, 8),
+        new THREE.MeshBasicMaterial({ color: lightColors[(i + 4) % lightColors.length] })
+      );
+      bulb.position.set(side * (HALL_W / 2 - 5.38), FLOOR_H + 1.05, i * 1.05);
+      scene.add(bulb);
+    }
   });
 
-  // Zábradlie na zadnej galérii (medzera uprostred pre schody!)
+  // Zábradlie na zadnej galérii (medzera uprostred pre schody!) + svetielka
   [-8.6, 8.6].forEach((rx) => {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(10.8, 1.15, 0.18), goldMat);
     rail.position.set(rx, FLOOR_H + 0.58, STAIR_Z_END);
     scene.add(rail);
+
+    for (let i = -4; i <= 4; i++) {
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 8, 8),
+        new THREE.MeshBasicMaterial({ color: lightColors[(i + 5) % lightColors.length] })
+      );
+      bulb.position.set(rx + i * 1.15, FLOOR_H + 1.05, STAIR_Z_END + 0.14);
+      scene.add(bulb);
+    }
   });
 
   // ŠIROKÉ SCHODY na 2. poschodie (width = 6.0 m!)
@@ -318,24 +382,72 @@ export function createSantaQuest(container, onExitToMap) {
   // Krb na prízemí + vianočné ponožky
   const fireplace = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.4, 1.8), std(0x64748b, 0.9));
   fireplace.position.set(0, 1.7, -HALL_D / 2 + 1.1);
+  const mantle = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.28, 2.1), std(0x5c3a21, 0.8));
+  mantle.position.set(0, 3.45, -HALL_D / 2 + 1.2);
   const fireCore = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 1.8, 1.2),
     new THREE.MeshBasicMaterial({ color: 0xf97316 })
   );
   fireCore.position.set(0, 1.0, -HALL_D / 2 + 1.5);
-  scene.add(fireplace, fireCore);
+  scene.add(fireplace, mantle, fireCore);
+  [-1.6, -0.5, 0.5, 1.6].forEach((sx, idx) => {
+    const sock = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.72, 0.16),
+      std(idx % 2 === 0 ? 0xdc2626 : 0x16a34a, 0.85)
+    );
+    sock.position.set(sx, 2.95, -HALL_D / 2 + 2.15);
+    scene.add(sock);
+  });
 
-  // Obrovský vianočný stromček na prízemí vľavo
+  // Obrovský vianočný stromček s ozdobami a kopou darčekov na prízemí vľavo
   const tree = new THREE.Group();
-  const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.1, 3.2, 12), std(0x15803d, 0.85));
+  const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.2, 3.3, 14), std(0x15803d, 0.85));
   c1.position.y = 1.8;
-  const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.5, 12), std(0x16a34a, 0.85));
+  const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.6, 2.6, 14), std(0x16a34a, 0.85));
   c2.position.y = 3.5;
+  const c3 = new THREE.Mesh(new THREE.ConeGeometry(1.0, 1.8, 14), std(0x22c55e, 0.85));
+  c3.position.y = 4.9;
   const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), goldMat);
-  star.position.y = 5.0;
-  tree.add(c1, c2, star);
+  star.position.y = 6.0;
+  tree.add(c1, c2, c3, star);
+  for (let i = 0; i < 10; i++) {
+    const ang = (i / 10) * Math.PI * 2;
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 8, 8),
+      new THREE.MeshBasicMaterial({ color: lightColors[i % lightColors.length] })
+    );
+    const ry = 1.4 + (i % 3) * 1.1;
+    const rr = 1.8 - (i % 3) * 0.45;
+    orb.position.set(Math.cos(ang) * rr, ry, Math.sin(ang) * rr);
+    tree.add(orb);
+  }
   tree.position.set(-9.5, 0, 6.2);
   scene.add(tree);
+
+  // Kopy farebných darčekov okolo stromčeka
+  [[-11.3, 7.6, 0xef4444], [-8.0, 8.0, 0x3b82f6], [-10.8, 4.4, 0xfbbf24], [-7.4, 5.2, 0xa855f7]].forEach(([gx, gz, col]) => {
+    const gift = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.95), std(col, 0.45));
+    gift.position.set(gx, 0.42, gz);
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 0.16), goldMat);
+    rib.position.set(gx, 0.42, gz);
+    scene.add(gift, rib);
+  });
+
+  // Regály na hračky na 2. poschodí
+  [[-8.5, -11.6, FLOOR_H], [-2.5, -11.6, FLOOR_H], [3.5, -11.6, FLOOR_H]].forEach(([sx, sz, sy]) => {
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.0, 1.0), std(0x5c3a21, 0.82));
+    rack.position.set(sx, sy + 1.5, sz);
+    scene.add(rack);
+    blockers.push(rack);
+    for (let i = -1; i <= 1; i++) {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.7, 0.65),
+        std(lightColors[(i + 2) % lightColors.length], 0.48)
+      );
+      box.position.set(sx + i * 1.2, sy + 1.2, sz + 0.55);
+      scene.add(box);
+    }
+  });
 
   // Santova veľká posteľ na 2. poschodí
   const bed = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.9, 4.2), carpetMat);
@@ -404,10 +516,14 @@ export function createSantaQuest(container, onExitToMap) {
       scene.add(elf.group);
       elves.push({
         ...elf,
+        homeX: ex,
+        homeZ: ez,
+        moveRange: 2.2 + Math.random() * 1.6,
+        moveSpeed: 1.1 + Math.random() * 0.9,
         x: ex,
         y: ey,
         z: ez,
-        hp: 2,
+        hp: 1, // na 1 zásah!
         alive: true,
         respawnTimer: 0,
         throwTimer: 1.5 + Math.random() * 2.5,
@@ -498,13 +614,25 @@ export function createSantaQuest(container, onExitToMap) {
     }
   }
 
+  function hasClearShot(fromPos, toPos) {
+    const dir = new THREE.Vector3().subVectors(toPos, fromPos);
+    const dist = dir.length();
+    if (dist < 0.2) return true;
+    dir.normalize();
+    const rc = new THREE.Raycaster(fromPos, dir, 0.25, dist - 0.35);
+    return rc.intersectObjects(blockers, false).length === 0;
+  }
+
   function throwToy(elf) {
+    const start = new THREE.Vector3(elf.x, elf.y + 1.45, elf.z);
+    // Nehádž hračku cez podlahu ani cez stenu!
+    if (!hasClearShot(start, camera.position)) return;
+
     const toyColors = [0xef4444, 0xfbbf24, 0x3b82f6, 0xa855f7, 0x22c55e];
     const toyGeo = Math.random() > 0.5
       ? new THREE.BoxGeometry(0.45, 0.45, 0.45)
       : new THREE.SphereGeometry(0.28, 10, 10);
     const toy = new THREE.Mesh(toyGeo, std(toyColors[Math.floor(Math.random() * toyColors.length)], 0.4));
-    const start = new THREE.Vector3(elf.x, elf.y + 1.45, elf.z);
     toy.position.copy(start);
     scene.add(toy);
 
@@ -614,32 +742,52 @@ export function createSantaQuest(container, onExitToMap) {
         if (flashTimer <= 0) gun.flash.visible = false;
       }
 
-      // Elfovia sa pozerajú na teba, hádžu hračky a po porazení sa RESPAWNUJÚ!
+      // Elfovia sa HÝBU, pozerajú na teba, hádžu hračky (len keď vidia!) a po 1 zásahu sa RESPAWNUJÚ!
       for (const elf of elves) {
         if (!elf.alive) {
           elf.respawnTimer -= dt;
           if (elf.respawnTimer <= 0) {
             elf.alive = true;
-            elf.hp = 2;
+            elf.hp = 1;
             elf.group.visible = true;
             elf.throwTimer = 1.6 + Math.random() * 2.2;
           }
           continue;
         }
+        // Plynulý pohyb doľava/doprava po poschodí
+        elf.phase += dt * elf.moveSpeed;
+        elf.x = Math.max(-HALL_W / 2 + 1.4, Math.min(HALL_W / 2 - 1.4, elf.homeX + Math.sin(elf.phase) * elf.moveRange));
+        elf.group.position.set(elf.x, elf.y, elf.z);
         elf.group.lookAt(playerPos.x, elf.y, playerPos.z);
-        elf.phase += dt * 4.5;
-        elf.armR.rotation.x = Math.sin(elf.phase) * 0.55;
+
+        const legSwing = Math.sin(elf.phase * 4.5) * 0.45;
+        elf.leftLeg.rotation.x = legSwing;
+        elf.rightLeg.rotation.x = -legSwing;
+        elf.armL.rotation.x = -legSwing * 0.8;
+        elf.armR.rotation.x = legSwing * 0.8;
+
         elf.throwTimer -= dt;
         if (elf.throwTimer <= 0) {
           throwToy(elf);
-          elf.throwTimer = 2.6 + Math.random() * 2.4;
+          elf.throwTimer = 2.4 + Math.random() * 2.2;
         }
       }
 
-      // Letiace hračky od elfov
+      // Letiace hračky od elfov (zničia sa keď narazia do podlahy alebo steny!)
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i];
-        p.mesh.position.addScaledVector(p.vel, dt);
+        const prevPos = p.mesh.position.clone();
+        const stepVec = p.vel.clone().multiplyScalar(dt);
+        const stepLen = stepVec.length();
+        if (stepLen > 0.01) {
+          const hitCheck = new THREE.Raycaster(prevPos, stepVec.clone().normalize(), 0, stepLen + 0.15);
+          if (hitCheck.intersectObjects(blockers, false).length > 0) {
+            scene.remove(p.mesh);
+            projectiles.splice(i, 1);
+            continue;
+          }
+        }
+        p.mesh.position.add(stepVec);
         p.mesh.rotation.x += dt * 6;
         p.mesh.rotation.y += dt * 5;
         p.life -= dt;
