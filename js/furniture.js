@@ -455,46 +455,53 @@ export function createMallShelf() {
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 });
   const shelfMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
   const priceStripMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+  const shelfHeight = 4.65; // po zväčšení 1.25x má ~5.8 m (skoro ako stena!)
 
   // Bočné stojky regálu
   [-1.55, 1.55].forEach((sx) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.55, 1.05), metalMat);
-    post.position.set(sx, 1.28, 0);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, shelfHeight, 1.1), metalMat);
+    post.position.set(sx, shelfHeight / 2, 0);
     post.castShadow = true;
     group.add(post);
   });
 
-  // Zadná stena regálu
-  const back = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.5, 0.08), metalMat);
-  back.position.set(0, 1.26, -0.46);
+  // Zadná stena regálu (celoplošná ako priečka)
+  const back = new THREE.Mesh(new THREE.BoxGeometry(3.12, shelfHeight, 0.14), metalMat);
+  back.position.set(0, shelfHeight / 2, -0.46);
+  back.castShadow = true;
   group.add(back);
 
-  // 4 police plné farebných škatúľ (tovar)
+  // 6 políc plných farebných škatúľ (tovar) až skoro po strop!
   const productColors = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0xa855f7, 0x06b6d4, 0xf97316];
-  const shelfHeights = [0.32, 0.92, 1.52, 2.12];
+  const shelfHeights = [0.35, 1.05, 1.75, 2.45, 3.15, 3.85];
   shelfHeights.forEach((sy, levelIdx) => {
-    const board = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.08, 0.96), shelfMat);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.09, 1.02), shelfMat);
     board.position.set(0, sy, 0);
     board.receiveShadow = true;
     group.add(board);
 
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.05, 0.04), priceStripMat);
-    strip.position.set(0, sy - 0.01, 0.49);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.055, 0.04), priceStripMat);
+    strip.position.set(0, sy - 0.01, 0.52);
     group.add(strip);
 
     // Škatule s tovarom na každej polici
     for (let i = -2; i <= 2; i++) {
       const col = productColors[(levelIdx * 3 + i + 10) % productColors.length];
-      const h = 0.28 + ((levelIdx + i + 5) % 3) * 0.08;
+      const h = 0.34 + ((levelIdx + i + 5) % 3) * 0.1;
       const item = new THREE.Mesh(
-        new THREE.BoxGeometry(0.46, h, 0.56),
+        new THREE.BoxGeometry(0.48, h, 0.62),
         new THREE.MeshStandardMaterial({ color: col, roughness: 0.48 })
       );
-      item.position.set(i * 0.56, sy + 0.04 + h / 2, 0.04);
+      item.position.set(i * 0.56, sy + 0.045 + h / 2, 0.04);
       item.castShadow = true;
       group.add(item);
     }
   });
+
+  // Vrchná polica ako kryt regálu
+  const topCap = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.14, 1.12), metalMat);
+  topCap.position.set(0, shelfHeight, 0);
+  group.add(topCap);
 
   return group;
 }
