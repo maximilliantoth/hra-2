@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=12';
-import { sound } from './sound.js?v=12';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=12';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=12';
-import { createCharacter } from './characters.js?v=12';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=13';
+import { sound } from './sound.js?v=13';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=13';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=13';
+import { createCharacter } from './characters.js?v=13';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -28,6 +28,10 @@ const state = {
   yaw: 0,
   pitch: -0.05,
   sneaking: false,
+  hiding: false,
+  hideTimer: 0,
+  hideCooldown: 0,
+  hideTree: null,
   draggingLook: false,
   lastPointerX: 0,
   lastPointerY: 0,
@@ -74,6 +78,7 @@ const hudTimer = document.getElementById('hud-timer');
 const hudMode = document.getElementById('hud-mode');
 const hudModeText = document.getElementById('hud-mode-text');
 const hudMessage = document.getElementById('hud-message');
+const hidePrompt = document.getElementById('hide-prompt');
 const noiseBar = document.getElementById('noise-bar');
 const detectionBar = document.getElementById('detection-bar');
 const dangerVignette = document.getElementById('danger-vignette');
@@ -163,6 +168,7 @@ let levelGroup = null;
 let currentLevel = null;
 let solidBoxes = [];
 let gifts = [];
+let trees = [];
 let guards = [];
 let exitDoor = null;
 let playerPos = new THREE.Vector3();
@@ -222,6 +228,7 @@ function buildLevel(level) {
   currentLevel = level;
   solidBoxes = [];
   gifts = [];
+  trees = [];
   guards = [];
   exitDoor = null;
 
@@ -453,8 +460,10 @@ function buildLevel(level) {
         }
 
         treeGroup.position.set(x, 0, z);
+        treeGroup.scale.set(1.35, 1.35, 1.35);
         levelGroup.add(treeGroup);
-        addSolidBox(x, z, 0.8, 0.8, true);
+        trees.push({ x, z, group: treeGroup });
+        addSolidBox(x, z, 0.9, 0.9, true);
       } else if (ch === 'B' || ch === 'S' || ch === 'K' || ch === 'E' || ch === 'W' || ch === 'P') {
         const kindMap = { S: 'sofa', K: 'kitchen', E: 'dining', W: 'bathroom', P: 'bedroom' };
         const { kind, mesh } = ch === 'B'
@@ -519,7 +528,12 @@ function buildLevel(level) {
   state.elapsed = 0;
   state.detection = 0;
   state.noise = 0;
+  state.hiding = false;
+  state.hideTimer = 0;
+  state.hideCooldown = 0;
+  state.hideTree = null;
   state.ended = false;
+  hidePrompt.classList.add('hidden');
   updateHud();
 }
 
@@ -718,6 +732,11 @@ window.addEventListener('keydown', (e) => {
     state.keys.clear();
     startOverlay.classList.remove('hidden');
   }
+
+  // E = schovať sa / vyjsť spod vianočného stromčeka (max 10 s)
+  if (e.code === 'KeyE' && state.screen === 'game' && state.playing && !state.ended) {
+    toggleTreeHide();
+  }
 });
 
 window.addEventListener('keyup', (e) => {
@@ -810,10 +829,84 @@ function animate(now) {
   }
 }
 
+function findNearbyTree() {
+  let best = null;
+  let bestDist = 3.8;
+  for (const t of trees) {
+    const d = Math.hypot(playerPos.x - t.x, playerPos.z - t.z);
+    if (d < bestDist) {
+      bestDist = d;
+      best = t;
+    }
+  }
+  return best;
+}
+
+function toggleTreeHide() {
+  if (state.hiding) {
+    exitTreeHide();
+    return;
+  }
+  if (state.hideCooldown > 0) return;
+  const near = findNearbyTree();
+  if (!near) return;
+
+  state.hiding = true;
+  state.hideTimer = 10.0;
+  state.hideTree = near;
+  state.detection = 0;
+  state.noise = 0;
+  sound.hide();
+}
+
+function exitTreeHide() {
+  if (!state.hiding) return;
+  state.hiding = false;
+  state.hideTimer = 0;
+  state.hideTree = null;
+  state.hideCooldown = 2.5;
+  sound.unhide();
+}
+
 function updatePlayer(dt) {
   // Záložné otáčanie šípkami ← →
   if (state.keys.has('ArrowLeft')) state.yaw += dt * 2.2;
   if (state.keys.has('ArrowRight')) state.yaw -= dt * 2.2;
+
+  if (state.hideCooldown > 0) {
+    state.hideCooldown = Math.max(0, state.hideCooldown - dt);
+  }
+
+  // Ak si schovaný pod vianočným stromčekom (max 10 s)
+  if (state.hiding) {
+    state.hideTimer -= dt;
+    state.noise = 0;
+    state.detection = Math.max(0, state.detection - dt * 2.0);
+    playerPos.y += (0.82 - playerPos.y) * Math.min(1, dt * 10);
+    camera.position.copy(playerPos);
+    camera.rotation.y = state.yaw;
+    camera.rotation.x = state.pitch;
+
+    hidePrompt.classList.remove('hidden');
+    hidePrompt.textContent = `🎄 Schovaný pod stromčekom: ${Math.max(0, state.hideTimer).toFixed(1)} s  (E = vyjsť)`;
+
+    if (state.hideTimer <= 0) {
+      exitTreeHide();
+    }
+    return;
+  }
+
+  // Zobraz nápovedu, keď si pri stromčeku
+  const nearTree = findNearbyTree();
+  if (nearTree && state.hideCooldown <= 0) {
+    hidePrompt.classList.remove('hidden');
+    hidePrompt.textContent = '🎄 Stlač E — schovať sa pod stromček (10 s)';
+  } else if (nearTree && state.hideCooldown > 0) {
+    hidePrompt.classList.remove('hidden');
+    hidePrompt.textContent = `🎄 Stromček sa zotavuje: ${state.hideCooldown.toFixed(1)} s`;
+  } else {
+    hidePrompt.classList.add('hidden');
+  }
 
   const sneaking = state.keys.has('ShiftLeft') || state.keys.has('ShiftRight');
   state.sneaking = sneaking;
@@ -963,14 +1056,14 @@ function updateGuards(dt) {
       g.parts.rightArm.rotation.x = swing * 0.85;
     }
 
-    // Detekcia hráča v zornom kuželi
+    // Detekcia hráča v zornom kuželi (ak nie si schovaný pod stromčekom!)
     const toPx = playerPos.x - g.x;
     const toPz = playerPos.z - g.z;
     const pDist = Math.hypot(toPx, toPz);
     const effectiveRange = state.sneaking ? g.viewDist * 0.85 : g.viewDist;
 
     let seesPlayer = false;
-    if (pDist < effectiveRange) {
+    if (!state.hiding && pDist < effectiveRange) {
       const angleToPlayer = Math.atan2(toPx, toPz);
       let aDiff = angleToPlayer - g.angle;
       while (aDiff > Math.PI) aDiff -= Math.PI * 2;
@@ -1037,6 +1130,8 @@ function showBanner(text) {
 function triggerCaught() {
   state.ended = true;
   state.playing = false;
+  state.hiding = false;
+  hidePrompt.classList.add('hidden');
   exitPointerLock();
   sound.caught();
   caughtOverlay.classList.remove('hidden');
@@ -1045,6 +1140,8 @@ function triggerCaught() {
 function triggerWin() {
   state.ended = true;
   state.playing = false;
+  state.hiding = false;
+  hidePrompt.classList.add('hidden');
   exitPointerLock();
   sound.win();
 
@@ -1079,9 +1176,12 @@ function updateHud() {
   noiseBar.style.width = `${Math.round(state.noise * 100)}%`;
   detectionBar.style.width = `${Math.round(state.detection * 100)}%`;
   dangerVignette.style.opacity = String(state.detection * 0.95);
-  sneakVignette.style.opacity = state.sneaking ? '0.65' : '0';
+  sneakVignette.style.opacity = state.hiding ? '0.95' : state.sneaking ? '0.65' : '0';
 
-  if (state.sneaking) {
+  if (state.hiding) {
+    hudMode.classList.add('sneaking');
+    hudModeText.textContent = `SCHOVANÝ POD STROMČEKOM (${Math.max(0, state.hideTimer).toFixed(1)} s)`;
+  } else if (state.sneaking) {
     hudMode.classList.add('sneaking');
     hudModeText.textContent = 'SNEAKY MODE (tichá chôdza)';
   } else {

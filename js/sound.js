@@ -71,6 +71,14 @@ class SoundEngine {
       setTimeout(() => this.tone(n, 0.22, 'triangle', 0.1), i * 110);
     });
   }
+
+  hide() {
+    this.tone(280, 0.08, 'triangle', 0.05, 160);
+  }
+
+  unhide() {
+    this.tone(180, 0.08, 'triangle', 0.05, 320);
+  }
 }
 
 export const sound = new SoundEngine();
