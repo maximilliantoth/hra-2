@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grinch Stealth 3D</title>
-  <link rel="stylesheet" href="style.css?v=24">
+  <link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
   <!-- Obrazovka s mapou 10 domov (Level Select) -->
@@ -45,6 +45,12 @@
 
     <!-- Zelený efekt v sneaky mode -->
     <div id="sneak-vignette"></div>
+
+    <!-- Efekt zahryznutia príšery (zuby zhora a zdola) -->
+    <div id="monster-chomp" class="hidden" aria-hidden="true">
+      <div class="jaw jaw-top"></div>
+      <div class="jaw jaw-bottom"></div>
+    </div>
 
     <!-- Stredový krížik (crosshair) -->
     <div id="crosshair"></div>
@@ -122,10 +128,10 @@
       </div>
     </div>
 
-    <!-- Overlay: Výhra -->
+    <!-- Overlay: Výhra / koniec domu (zjedla ťa príšera) -->
     <div id="win-overlay" class="overlay hidden">
       <div class="overlay-card success">
-        <h2>Darčeky sú tvoje!</h2>
+        <h2>ZJEDLA ŤA PRÍŠERA!</h2>
         <div id="win-stars" class="stars-display">★★★</div>
         <p id="win-summary">Čas: 00:00</p>
         <button id="btn-next-level" class="btn-primary">Ďalší dom</button>
@@ -143,6 +149,6 @@
       }
     }
   </script>
-  <script type="module" src="js/game.js?v=24"></script>
+  <script type="module" src="js/game.js?v=25"></script>
 </body>
 </html>

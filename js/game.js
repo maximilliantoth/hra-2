@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=24';
-import { sound } from './sound.js?v=24';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=24';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=24';
-import { createCharacter } from './characters.js?v=24';
-import { createVillageMap3D } from './map3d.js?v=24';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=25';
+import { sound } from './sound.js?v=25';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=25';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=25';
+import { createCharacter } from './characters.js?v=25';
+import { createVillageMap3D } from './map3d.js?v=25';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -39,6 +39,9 @@ const state = {
   hideTimer: 0,
   hideCooldown: 0,
   hideSpot: null,
+  monsterActive: false,
+  monsterTimer: 0,
+  monsterChomped: false,
   draggingLook: false,
   lastPointerX: 0,
   lastPointerY: 0,
@@ -97,6 +100,7 @@ const sneakSecEl = document.getElementById('sneak-sec');
 const sprintSecEl = document.getElementById('sprint-sec');
 const dangerVignette = document.getElementById('danger-vignette');
 const sneakVignette = document.getElementById('sneak-vignette');
+const monsterChomp = document.getElementById('monster-chomp');
 const minimap = document.getElementById('minimap');
 const minimapCtx = minimap.getContext('2d');
 
@@ -260,6 +264,7 @@ let hideSpots = [];
 let doors = [];
 let guards = [];
 let exitDoor = null;
+let monster = null;
 let playerPos = new THREE.Vector3();
 let playerLight = null;
 let playerLightTarget = null;
@@ -324,6 +329,7 @@ function buildLevel(level) {
   doors = [];
   guards = [];
   exitDoor = null;
+  monster = null;
 
   const rows = level.grid.length;
   const cols = level.grid[0].length;
@@ -748,6 +754,11 @@ function buildLevel(level) {
   state.sprinting = false;
   state.sneaking = false;
   state.ended = false;
+  state.monsterActive = false;
+  state.monsterTimer = 0;
+  state.monsterChomped = false;
+  monsterChomp.classList.add('hidden');
+  monsterChomp.classList.remove('bite');
   hidePrompt.classList.add('hidden');
   updateHud();
 }
@@ -1043,7 +1054,9 @@ function animate(now) {
   if (state.screen === 'map' && villageMap) {
     villageMap.update(dt, now);
   } else if (state.screen === 'game' && currentLevel) {
-    if (state.playing && !state.ended) {
+    if (state.monsterActive) {
+      updateMonsterCutscene(dt, now);
+    } else if (state.playing && !state.ended) {
       updatePlayer(dt);
       updateDoors(dt);
       updateGifts(dt, now);
@@ -1477,9 +1490,143 @@ function updateExit() {
     exitDoor.doorLight.intensity = 2.2;
 
     const d = Math.hypot(playerPos.x - exitDoor.x, playerPos.z - exitDoor.z);
-    if (d < 2.4) {
-      triggerWin();
+    if (d < 2.4 && !state.monsterActive) {
+      startMonsterCutscene();
     }
+  }
+}
+
+function createScaryMonster() {
+  const g = new THREE.Group();
+  const furMat = new THREE.MeshStandardMaterial({ color: 0x1e0826, roughness: 0.9 });
+  const hornMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1a1a });
+  const mouthMat = new THREE.MeshBasicMaterial({ color: 0x050008 });
+  const toothMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+  // Telo príšery
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.0, 1.8), furMat);
+  body.position.y = 1.6;
+  g.add(body);
+
+  // Obrovská hlava
+  const head = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.0, 1.9), furMat);
+  head.position.set(0, 3.2, 0.25);
+  g.add(head);
+
+  // Rohy
+  [-0.85, 0.85].forEach((hx) => {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.25, 7), hornMat);
+    horn.position.set(hx, 4.45, 0.1);
+    horn.rotation.z = hx < 0 ? 0.35 : -0.35;
+    g.add(horn);
+  });
+
+  // Žiariace červené oči
+  [-0.55, 0.55].forEach((ex) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), eyeMat);
+    eye.position.set(ex, 3.55, 1.15);
+    g.add(eye);
+  });
+
+  // Ústa a pohyblivá spodná čeľusť so zubami
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.3), mouthMat);
+  mouth.position.set(0, 2.75, 1.12);
+  g.add(mouth);
+
+  const upperJaw = new THREE.Group();
+  upperJaw.position.set(0, 3.12, 1.22);
+  for (let i = -3; i <= 3; i++) {
+    const t = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 4), toothMat);
+    t.rotation.x = Math.PI;
+    t.position.set(i * 0.21, -0.15, 0);
+    upperJaw.add(t);
+  }
+  g.add(upperJaw);
+
+  const lowerJaw = new THREE.Group();
+  lowerJaw.position.set(0, 2.38, 1.22);
+  for (let i = -3; i <= 3; i++) {
+    const t = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 4), toothMat);
+    t.position.set(i * 0.21, 0.14, 0);
+    lowerJaw.add(t);
+  }
+  g.add(lowerJaw);
+
+  // Ruky s pazúrmi natiahnuté dopredu
+  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 2.5, 8), furMat);
+  armL.rotation.x = Math.PI * 0.42;
+  armL.position.set(-1.6, 2.5, 1.25);
+  const armR = armL.clone();
+  armR.position.x = 1.6;
+  g.add(armL, armR);
+
+  // Vlastné červené svetlo príšery
+  const mLight = new THREE.PointLight(0xff2222, 4.5, 16);
+  mLight.position.set(0, 3.2, 2.4);
+  g.add(mLight);
+
+  return { group: g, upperJaw, lowerJaw, armL, armR };
+}
+
+function startMonsterCutscene() {
+  state.playing = false;
+  state.monsterActive = true;
+  state.monsterTimer = 0;
+  state.monsterChomped = false;
+  exitPointerLock();
+  hidePrompt.classList.add('hidden');
+  showBanner('NIEČO ŤA ČAKÁ VONKU... 👹');
+
+  monster = createScaryMonster();
+  // Postav príšeru tesne pred vchodové dvere smerom k hráčovi
+  const startZ = exitDoor.z - 6.8;
+  monster.group.position.set(exitDoor.x, -1.8, startZ);
+  monster.group.rotation.y = 0;
+  levelGroup.add(monster.group);
+
+  sound.roar();
+}
+
+function updateMonsterCutscene(dt, now) {
+  state.monsterTimer += dt;
+  const t = state.monsterTimer;
+
+  // Príšera sa zdvihne zo zeme a vrhne priamo ku kamere!
+  if (monster) {
+    const rise = Math.min(1, t / 0.55);
+    const lunge = Math.min(1, Math.max(0, (t - 0.35) / 1.1));
+    monster.group.position.y = -1.8 + rise * 1.8;
+    monster.group.position.z = (exitDoor.z - 6.8) + lunge * 5.2;
+
+    // Chňapanie čeľusťami a mávanie rukami
+    const chompAnim = Math.abs(Math.sin(now * 0.022));
+    monster.upperJaw.position.y = 3.12 + chompAnim * 0.25;
+    monster.lowerJaw.position.y = 2.38 - chompAnim * 0.42;
+    monster.armL.rotation.z = Math.sin(now * 0.018) * 0.35;
+    monster.armR.rotation.z = -Math.sin(now * 0.018) * 0.35;
+
+    // Kamera sa otočí priamo na príšeru a trasie sa!
+    const shake = t > 0.35 ? 0.14 : 0.04;
+    camera.position.set(
+      exitDoor.x + (Math.random() - 0.5) * shake,
+      1.95 + (Math.random() - 0.5) * shake,
+      exitDoor.z + 0.85
+    );
+    camera.lookAt(monster.group.position.x, monster.group.position.y + 3.0, monster.group.position.z);
+  }
+
+  // Dramatické zahryznutie zubami cez celú obrazovku!
+  if (t >= 1.45 && !state.monsterChomped) {
+    state.monsterChomped = true;
+    monsterChomp.classList.remove('hidden');
+    requestAnimationFrame(() => monsterChomp.classList.add('bite'));
+    sound.chomp();
+  }
+
+  if (t >= 2.15) {
+    state.monsterActive = false;
+    triggerWin();
   }
 }
 

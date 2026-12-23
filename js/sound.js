@@ -83,6 +83,16 @@ class SoundEngine {
   door() {
     this.tone(140, 0.12, 'triangle', 0.04, 210);
   }
+
+  roar() {
+    this.tone(110, 0.55, 'sawtooth', 0.11, 52);
+    setTimeout(() => this.tone(85, 0.65, 'square', 0.08, 42), 120);
+  }
+
+  chomp() {
+    this.tone(190, 0.1, 'sawtooth', 0.12, 55);
+    setTimeout(() => this.tone(120, 0.18, 'triangle', 0.11, 40), 70);
+  }
 }
 
 export const sound = new SoundEngine();
