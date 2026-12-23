@@ -79,6 +79,10 @@ class SoundEngine {
   unhide() {
     this.tone(180, 0.08, 'triangle', 0.05, 320);
   }
+
+  door() {
+    this.tone(140, 0.12, 'triangle', 0.04, 210);
+  }
 }
 
 export const sound = new SoundEngine();

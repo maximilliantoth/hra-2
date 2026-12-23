@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=16';
-import { sound } from './sound.js?v=16';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=16';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=16';
-import { createCharacter } from './characters.js?v=16';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=17';
+import { sound } from './sound.js?v=17';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=17';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=17';
+import { createCharacter } from './characters.js?v=17';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -169,6 +169,7 @@ let currentLevel = null;
 let solidBoxes = [];
 let gifts = [];
 let trees = [];
+let doors = [];
 let guards = [];
 let exitDoor = null;
 let playerPos = new THREE.Vector3();
@@ -231,6 +232,7 @@ function buildLevel(level) {
   solidBoxes = [];
   gifts = [];
   trees = [];
+  doors = [];
   guards = [];
   exitDoor = null;
 
@@ -510,6 +512,88 @@ function buildLevel(level) {
         mesh.rotation.y = rotY;
         levelGroup.add(mesh);
         addSolidBox(fx, fz, kind === 'dining' ? 1.55 : 1.9, kind === 'dining' ? 1.15 : 1.3, true);
+      }
+    }
+  }
+
+  // Dvere medzi izbami — automaticky v každom priechode medzi dvoma stenami!
+  const doorFrameMat = new THREE.MeshStandardMaterial({
+    color: houseStyle === 'villa' ? 0xfbbf24 : 0x3b2314,
+    roughness: houseStyle === 'villa' ? 0.3 : 0.75,
+    metalness: houseStyle === 'villa' ? 0.6 : 0.0,
+  });
+  const doorLeafMat = new THREE.MeshStandardMaterial({
+    color: houseStyle === 'villa' ? 0xf1f5f9 : houseStyle === 'wood' ? 0x7c4322 : 0x6b3a24,
+    roughness: 0.6,
+  });
+  const knobMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.85, roughness: 0.2 });
+
+  const isWallCell = (xIdx, zIdx) =>
+    zIdx >= 0 && zIdx < rows && xIdx >= 0 && xIdx < cols && level.grid[zIdx][xIdx] === '#';
+  const isOpenCell = (xIdx, zIdx) =>
+    zIdx >= 0 && zIdx < rows && xIdx >= 0 && xIdx < cols && (level.grid[zIdx][xIdx] === '.' || level.grid[zIdx][xIdx] === 'G');
+
+  function addInteriorDoor(cx, cz, horizontal) {
+    const doorwayGroup = new THREE.Group();
+    const doorW = TILE - 0.5;
+    const doorH = 3.6;
+
+    // Zárubňa (rám dverí)
+    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.28, doorH + 0.15, 0.45), doorFrameMat);
+    postL.position.set(-doorW / 2 - 0.12, (doorH + 0.15) / 2, 0);
+    const postR = postL.clone();
+    postR.position.x = doorW / 2 + 0.12;
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.52, 0.28, 0.48), doorFrameMat);
+    lintel.position.set(0, doorH + 0.14, 0);
+    // Výplň nad zárubňou po strop
+    const headerWall = new THREE.Mesh(new THREE.BoxGeometry(TILE, 6.2 - doorH - 0.2, 0.42), wallMat);
+    headerWall.position.set(0, doorH + 0.2 + (6.2 - doorH - 0.2) / 2, 0);
+    doorwayGroup.add(postL, postR, lintel, headerWall);
+
+    // Krídlo dverí na pánte (otáča sa okolo ľavého okraja!)
+    const pivot = new THREE.Group();
+    pivot.position.set(-doorW / 2, 0, 0);
+
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.16), doorLeafMat);
+    leaf.position.set(doorW / 2, doorH / 2, 0);
+    leaf.castShadow = true;
+    leaf.receiveShadow = true;
+    pivot.add(leaf);
+
+    // Zlatá kľučka z oboch strán
+    const knob1 = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), knobMat);
+    knob1.position.set(doorW - 0.45, 1.5, 0.14);
+    const knob2 = knob1.clone();
+    knob2.position.z = -0.14;
+    pivot.add(knob1, knob2);
+
+    doorwayGroup.add(pivot);
+    doorwayGroup.position.set(cx, 0, cz);
+    doorwayGroup.rotation.y = horizontal ? 0 : Math.PI / 2;
+    levelGroup.add(doorwayGroup);
+
+    doors.push({
+      x: cx,
+      z: cz,
+      pivot,
+      angle: 0,
+      targetAngle: 0,
+      openTimer: 0,
+      isOpen: false,
+      horizontal,
+    });
+  }
+
+  for (let gz = 1; gz < rows - 1; gz++) {
+    for (let gx = 1; gx < cols - 1; gx++) {
+      if (!isOpenCell(gx, gz)) continue;
+      // Nenechávaj dvere hneď priamo na mieste, kde sa objavíš
+      if (isWallCell(gx - 1, gz) && isWallCell(gx + 1, gz) && isOpenCell(gx, gz - 1) && isOpenCell(gx, gz + 1)) {
+        const { x, z } = tileToWorld(gx, gz);
+        addInteriorDoor(x, z, true);
+      } else if (isWallCell(gx, gz - 1) && isWallCell(gx, gz + 1) && isOpenCell(gx - 1, gz) && isOpenCell(gx + 1, gz)) {
+        const { x, z } = tileToWorld(gx, gz);
+        addInteriorDoor(x, z, false);
       }
     }
   }
@@ -837,6 +921,7 @@ function animate(now) {
   if (state.screen === 'game' && currentLevel) {
     if (state.playing && !state.ended) {
       updatePlayer(dt);
+      updateDoors(dt);
       updateGifts(dt, now);
       updateGuards(dt);
       updateExit();
@@ -1012,6 +1097,45 @@ function updatePlayer(dt) {
       playerPos.y + dirY * 10,
       playerPos.z + dirZ * 10
     );
+  }
+}
+
+function updateDoors(dt) {
+  for (const door of doors) {
+    // Otvor dvere, keď do nich narazí hráč alebo obyvateľ domu
+    let pushDir = 0;
+    const pDist = Math.hypot(playerPos.x - door.x, playerPos.z - door.z);
+    if (pDist < 2.6) {
+      const delta = door.horizontal ? playerPos.z - door.z : playerPos.x - door.x;
+      pushDir = delta >= 0 ? -1 : 1;
+    } else {
+      for (const g of guards) {
+        const gDist = Math.hypot(g.x - door.x, g.z - door.z);
+        if (gDist < 2.6) {
+          const delta = door.horizontal ? g.z - door.z : g.x - door.x;
+          pushDir = delta >= 0 ? -1 : 1;
+          break;
+        }
+      }
+    }
+
+    if (pushDir !== 0) {
+      if (!door.isOpen) {
+        door.isOpen = true;
+        sound.door();
+      }
+      door.targetAngle = pushDir * (Math.PI * 0.54);
+      door.openTimer = 2.6;
+    } else if (door.openTimer > 0) {
+      door.openTimer -= dt;
+      if (door.openTimer <= 0) {
+        door.isOpen = false;
+        door.targetAngle = 0;
+      }
+    }
+
+    door.angle += (door.targetAngle - door.angle) * Math.min(1, dt * 8.5);
+    door.pivot.rotation.y = door.angle;
   }
 }
 
