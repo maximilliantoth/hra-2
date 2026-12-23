@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { LEVELS, MAP_POSITIONS } from './levels.js';
 import { sound } from './sound.js';
 
-const TILE = 3.0;
-const PLAYER_RADIUS = 0.52;
-const STAND_EYE_Y = 1.58;
-const SNEAK_EYE_Y = 0.96;
-const WALK_SPEED = 5.4;
-const SNEAK_SPEED = 2.9;
+const TILE = 5.5;
+const PLAYER_RADIUS = 0.55;
+const STAND_EYE_Y = 1.72;
+const SNEAK_EYE_Y = 1.02;
+const WALK_SPEED = 7.5;
+const SNEAK_SPEED = 4.2;
 const STORAGE_KEY = 'grinch_stealth_progress_v1';
 
 // ====== STAV HRY (Game State) ======
@@ -175,9 +175,9 @@ function initThree() {
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b2e1a);
-  scene.fog = new THREE.Fog(0x0b2e1a, 14, 48);
+  scene.fog = new THREE.Fog(0x0b2e1a, 24, 90);
 
-  camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 160);
   camera.rotation.order = 'YXZ';
 
   window.addEventListener('resize', () => {
@@ -268,7 +268,7 @@ function buildLevel(level) {
   });
   const ceiling = new THREE.Mesh(ceilingGeo, ceilingMat);
   ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.set(worldW / 2, 3.6, worldH / 2);
+  ceiling.position.set(worldW / 2, 4.2, worldH / 2);
   levelGroup.add(ceiling);
 
   // Materiály
@@ -284,8 +284,8 @@ function buildLevel(level) {
       const { x, z } = tileToWorld(gx, gz);
 
       if (ch === '#') {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(TILE, 3.6, TILE), wallMat);
-        wall.position.set(x, 1.8, z);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(TILE, 4.2, TILE), wallMat);
+        wall.position.set(x, 2.1, z);
         wall.castShadow = true;
         wall.receiveShadow = true;
         levelGroup.add(wall);
@@ -503,8 +503,9 @@ function createGuard(def) {
   group.add(hat);
 
   // Viditeľný zorný kužeľ na zemi (vision cone ako v Robbery Bob!)
+  const scaledViewDist = def.viewDist * 1.4;
   const coneGeo = new THREE.CircleGeometry(
-    def.viewDist,
+    scaledViewDist,
     24,
     -def.viewAngle,
     def.viewAngle * 2
@@ -533,8 +534,8 @@ function createGuard(def) {
     x: start.x,
     z: start.z,
     angle: 0, // 0 znamená smer +Z
-    speed: def.speed,
-    viewDist: def.viewDist,
+    speed: def.speed * 1.25,
+    viewDist: scaledViewDist,
     viewAngle: def.viewAngle,
     waypoints,
     wpIndex: waypoints.length > 1 ? 1 : 0,
@@ -809,7 +810,7 @@ function updateGifts(dt, now, visualOnly = false) {
 
     if (!visualOnly) {
       const dist = Math.hypot(playerPos.x - gift.x, playerPos.z - gift.z);
-      if (dist < 1.35) {
+      if (dist < 1.85) {
         gift.collected = true;
         gift.group.visible = false;
         state.giftsCollected++;
@@ -830,7 +831,7 @@ function updateGuards(dt) {
   for (const g of guards) {
     // Reakcia na hluk, ak hráč beží bez Shiftu blízko
     const distToPlayer = Math.hypot(playerPos.x - g.x, playerPos.z - g.z);
-    if (state.noise > 0.5 && distToPlayer < 6.2 && !g.alerted) {
+    if (state.noise > 0.5 && distToPlayer < 9.5 && !g.alerted) {
       if (hasLineOfSight(g.x, g.z, playerPos.x, playerPos.z)) {
         g.investigateTarget = { x: playerPos.x, z: playerPos.z };
         g.investigateTimer = 2.0;
@@ -937,7 +938,7 @@ function updateExit() {
     exitDoor.doorLight.intensity = 2.2;
 
     const d = Math.hypot(playerPos.x - exitDoor.x, playerPos.z - exitDoor.z);
-    if (d < 1.8) {
+    if (d < 2.4) {
       triggerWin();
     }
   }
