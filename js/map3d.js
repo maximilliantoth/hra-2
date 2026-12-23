@@ -263,9 +263,10 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
   sun.shadow.camera.bottom = -32;
   scene.add(sun);
 
-  // Zasnežený zelený základ dedinky
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(110, 90), std(0x166534, 0.92));
+  // Zasnežený zelený základ dedinky (väčší, aby cesta mohla pokračovať hore!)
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(130, 160), std(0x166534, 0.92));
   ground.rotation.x = -Math.PI / 2;
+  ground.position.z = -24;
   ground.receiveShadow = true;
   scene.add(ground);
 
@@ -299,14 +300,49 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     scene.add(lamp);
   });
 
-  // Cesta spájajúca domy
-  const roadPts = WORLD_POSITIONS.map((p) => new THREE.Vector3(p.x, 0.05, p.z + 2.2));
+  // Cesta spájajúca 10 budov + pokračovanie hore do kopcov (pre scrollovanie a budúce levely!)
+  const roadPts = [
+    ...WORLD_POSITIONS.map((p) => new THREE.Vector3(p.x, 0.05, p.z + 2.2)),
+    new THREE.Vector3(-1, 0.05, -23),
+    new THREE.Vector3(7, 0.05, -29),
+    new THREE.Vector3(2, 0.05, -36),
+    new THREE.Vector3(-8, 0.05, -43),
+    new THREE.Vector3(-2, 0.05, -51),
+    new THREE.Vector3(6, 0.05, -58),
+  ];
   const curve = new THREE.CatmullRomCurve3(roadPts);
-  const roadGeo = new THREE.TubeGeometry(curve, 90, 1.35, 6, false);
+  const roadGeo = new THREE.TubeGeometry(curve, 140, 1.35, 6, false);
   roadGeo.scale(1, 0.05, 1);
   const road = new THREE.Mesh(roadGeo, std(0x475569, 0.88));
   road.position.y = 0.04;
   scene.add(road);
+
+  // Zasnežený les a lampy aj pozdĺž hornej cesty (nad obchodným centrom)
+  const upperTrees = [
+    [-14, -26, 1.2], [-18, -32, 1.3], [-12, -38, 1.15], [-16, -45, 1.25], [-10, -54, 1.1],
+    [13, -24, 1.15], [16, -31, 1.3], [11, -38, 1.2], [14, -46, 1.25], [13, -55, 1.15],
+    [-4, -31, 0.95], [5, -41, 1.0], [-14, -58, 1.35], [2, -62, 1.2],
+  ];
+  upperTrees.forEach(([tx, tz, ts]) => {
+    const t = makePineTree(ts);
+    t.position.set(tx, 0, tz);
+    scene.add(t);
+  });
+
+  [[4, -28], [-6, -41], [4, -54]].forEach(([lx, lz]) => {
+    const lamp = makeStreetLamp();
+    lamp.position.set(lx, 0.03, lz);
+    scene.add(lamp);
+  });
+
+  // Malá zasnežená vyhliadka / ceduľa „Čoskoro ďalšie levely!“ na konci cesty
+  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.4, 8), std(0x5c3a21, 0.85));
+  signPost.position.set(6, 1.2, -59);
+  const signPanel = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.3, 0.2), std(0x1e3a8a, 0.5));
+  signPanel.position.set(6, 2.35, -59);
+  const signBorder = new THREE.Mesh(new THREE.BoxGeometry(3.38, 1.48, 0.16), std(0xfbbf24, 0.35, 0.7));
+  signBorder.position.set(6, 2.35, -59);
+  scene.add(signPost, signBorder, signPanel);
 
   // Les a stromy okolo celej dedinky
   const treeCoords = [
@@ -322,13 +358,13 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     scene.add(t);
   });
 
-  // Padajúci 3D sneh nad dedinkou
-  const snowCount = 240;
+  // Padajúci 3D sneh nad celou dedinkou aj hornou cestou
+  const snowCount = 320;
   const sPos = new Float32Array(snowCount * 3);
   for (let i = 0; i < snowCount; i++) {
-    sPos[i * 3] = (Math.random() - 0.5) * 64;
+    sPos[i * 3] = (Math.random() - 0.5) * 68;
     sPos[i * 3 + 1] = Math.random() * 24;
-    sPos[i * 3 + 2] = (Math.random() - 0.5) * 44;
+    sPos[i * 3 + 2] = Math.random() * -86 + 22;
   }
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
@@ -430,12 +466,56 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     }
   });
 
+  // Scrollovanie / posun kamery po ceste hore (od obchodného centra vyššie!)
+  let scrollZ = 0;        // 0 = dedinka, záporné = vyššie po ceste (až po -46)
+  let targetScrollZ = 0;
+  let isPanning = false;
+  let lastPanY = 0;
+
+  function clampScroll(val) {
+    return Math.max(-46, Math.min(4, val));
+  }
+
+  renderer.domElement.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    targetScrollZ = clampScroll(targetScrollZ + e.deltaY * 0.045);
+  }, { passive: false });
+
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    isPanning = true;
+    lastPanY = e.clientY;
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!isPanning) return;
+    const dy = e.clientY - lastPanY;
+    lastPanY = e.clientY;
+    targetScrollZ = clampScroll(targetScrollZ - dy * 0.09);
+  });
+
+  window.addEventListener('pointerup', () => {
+    isPanning = false;
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      targetScrollZ = clampScroll(targetScrollZ - 3.2);
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      targetScrollZ = clampScroll(targetScrollZ + 3.2);
+    }
+  });
+
   function update(dt, now) {
     resize();
 
-    // Jemné vznášanie nad dedinkou
+    // Plynulé scrollovanie hore/dole pozdĺž cesty
+    scrollZ += (targetScrollZ - scrollZ) * Math.min(1, dt * 8);
+
+    // Jemné vznášanie nad dedinkou + posun hore po ceste
     camera.position.x = Math.sin(now * 0.00022) * 2.2;
-    camera.lookAt(0, 0, -1.5);
+    camera.position.y = 29;
+    camera.position.z = 36 + scrollZ;
+    camera.lookAt(0, 0.5, -2.5 + scrollZ);
 
     // Zvýraznenie budovy pri prejdení myšou
     clickable.forEach((m, idx) => {
@@ -453,11 +533,16 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
 
     renderer.render(scene, camera);
 
-    // Premieta 3D pozície štítkov nad každú budovu na obrazovku
+    // Premieta 3D pozície štítkov nad každú budovu na obrazovku (skry ak sú za kamerou)
     const w = container.clientWidth;
     const h = container.clientHeight;
     labelEls.forEach(({ el, pos }) => {
       const proj = pos.clone().project(camera);
+      if (proj.z > 1 || proj.z < -1) {
+        el.style.display = 'none';
+        return;
+      }
+      el.style.display = '';
       const sx = (proj.x * 0.5 + 0.5) * w;
       const sy = (-proj.y * 0.5 + 0.5) * h;
       el.style.left = `${sx}px`;
