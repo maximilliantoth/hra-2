@@ -143,37 +143,52 @@ body {
 .house-node {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 96px;
-  padding: 10px 8px 8px;
+  width: 118px;
+  padding: 2px 2px 4px;
   border-radius: 16px;
-  background: rgba(15, 29, 54, 0.94);
-  border: 2px solid rgba(186, 230, 253, 0.35);
+  background: transparent;
+  border: 2px solid transparent;
   color: var(--text-main);
   text-align: center;
   cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.16s ease, filter 0.16s ease;
   font-family: inherit;
 }
 
+.house-svg {
+  width: 108px;
+  height: auto;
+  display: block;
+  margin: 0 auto -6px;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
+}
+
+.house-badge {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 10px;
+  background: rgba(6, 36, 18, 0.88);
+  border: 1.5px solid rgba(187, 247, 208, 0.35);
+}
+
 .house-node:hover:not(.locked) {
-  transform: translate(-50%, -54%) scale(1.06);
-  border-color: var(--accent-gold);
-  box-shadow: 0 10px 26px rgba(251, 191, 36, 0.35);
+  transform: translate(-50%, -55%) scale(1.09);
+  filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.55));
 }
 
-.house-node.unlocked {
+.house-node.unlocked .house-badge {
   border-color: var(--accent-grinch);
-  box-shadow: 0 0 20px rgba(74, 222, 128, 0.28);
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.35);
 }
 
-.house-node.completed {
+.house-node.completed .house-badge {
   border-color: var(--accent-gold);
 }
 
 .house-node.locked {
-  opacity: 0.52;
+  opacity: 0.58;
   cursor: not-allowed;
-  filter: grayscale(0.5);
+  filter: grayscale(0.45);
 }
 
 .house-roof {

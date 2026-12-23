@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=19';
-import { sound } from './sound.js?v=19';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=19';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=19';
-import { createCharacter } from './characters.js?v=19';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=20';
+import { sound } from './sound.js?v=20';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=20';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=20';
+import { createCharacter } from './characters.js?v=20';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -106,6 +106,76 @@ const winSummaryEl = document.getElementById('win-summary');
 const btnNextLevel = document.getElementById('btn-next-level');
 
 // ====== MAPA 10 DOMOV ======
+function getHouseSvg(style, locked) {
+  const winFill = locked ? '#334155' : '#fde047';
+  const winGlow = locked ? '' : 'filter="drop-shadow(0 0 4px rgba(253,224,71,0.85))"';
+
+  if (style === 'wood') {
+    // Drevená chata s komínom, dymom a zasneženou strechou
+    return `
+      <svg class="house-svg" viewBox="0 0 110 82" aria-hidden="true">
+        <rect x="74" y="14" width="12" height="22" fill="#64748b" rx="2"/>
+        <circle cx="81" cy="9" r="4" fill="rgba(255,255,255,0.45)"/>
+        <circle cx="86" cy="4" r="3" fill="rgba(255,255,255,0.3)"/>
+        <rect x="18" y="38" width="74" height="36" rx="3" fill="#7c4322" stroke="#451a03" stroke-width="2"/>
+        <line x1="18" y1="47" x2="92" y2="47" stroke="#5c2f16" stroke-width="2"/>
+        <line x1="18" y1="56" x2="92" y2="56" stroke="#5c2f16" stroke-width="2"/>
+        <line x1="18" y1="65" x2="92" y2="65" stroke="#5c2f16" stroke-width="2"/>
+        <polygon points="8,42 55,12 102,42" fill="#451a03"/>
+        <path d="M8,42 L55,12 L102,42 L95,45 L55,20 L15,45 Z" fill="#f8fafc"/>
+        <rect x="47" y="50" width="16" height="24" rx="2" fill="#451a03"/>
+        <circle cx="59" cy="63" r="1.8" fill="#fbbf24"/>
+        <rect x="25" y="47" width="15" height="14" rx="2" fill="${winFill}" stroke="#451a03" stroke-width="2" ${winGlow}/>
+        <rect x="70" y="47" width="15" height="14" rx="2" fill="${winFill}" stroke="#451a03" stroke-width="2" ${winGlow}/>
+        <polygon points="4,74 12,48 20,74" fill="#15803d"/>
+        <rect x="10" y="72" width="4" height="5" fill="#451a03"/>
+        <ellipse cx="55" cy="76" rx="48" ry="5" fill="rgba(241,245,249,0.75)"/>
+      </svg>
+    `;
+  }
+
+  if (style === 'villa') {
+    // Luxusná biela vila so zlatými oknami, stĺpmi a balkónom
+    return `
+      <svg class="house-svg" viewBox="0 0 116 82" aria-hidden="true">
+        <rect x="10" y="34" width="96" height="40" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+        <rect x="24" y="16" width="68" height="22" rx="2" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+        <rect x="20" y="12" width="76" height="6" rx="2" fill="#d97706"/>
+        <rect x="6" y="31" width="104" height="5" rx="2" fill="#fbbf24"/>
+        <rect x="30" y="21" width="14" height="12" rx="1" fill="${winFill}" stroke="#f59e0b" stroke-width="2.2" ${winGlow}/>
+        <rect x="51" y="21" width="14" height="12" rx="1" fill="${winFill}" stroke="#f59e0b" stroke-width="2.2" ${winGlow}/>
+        <rect x="72" y="21" width="14" height="12" rx="1" fill="${winFill}" stroke="#f59e0b" stroke-width="2.2" ${winGlow}/>
+        <rect x="18" y="42" width="18" height="20" rx="1" fill="${winFill}" stroke="#f59e0b" stroke-width="2.2" ${winGlow}/>
+        <rect x="80" y="42" width="18" height="20" rx="1" fill="${winFill}" stroke="#f59e0b" stroke-width="2.2" ${winGlow}/>
+        <rect x="44" y="44" width="28" height="30" rx="2" fill="#e2e8f0" stroke="#f59e0b" stroke-width="2"/>
+        <rect x="48" y="48" width="20" height="26" rx="1" fill="${locked ? '#475569' : '#78350f'}"/>
+        <rect x="42" y="44" width="5" height="30" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <rect x="69" y="44" width="5" height="30" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <ellipse cx="58" cy="76" rx="52" ry="5" fill="rgba(241,245,249,0.8)"/>
+      </svg>
+    `;
+  }
+
+  // 'brick' — klasický dvojpodlažný tehlový rodinný dom
+  return `
+    <svg class="house-svg" viewBox="0 0 110 82" aria-hidden="true">
+      <rect x="72" y="14" width="11" height="22" fill="#7f1d1d" rx="1"/>
+      <rect x="18" y="34" width="74" height="40" rx="2" fill="#a84232" stroke="#7f1d1d" stroke-width="2"/>
+      <line x1="18" y1="47" x2="92" y2="47" stroke="#d6d3d1" stroke-width="1" opacity="0.5"/>
+      <line x1="18" y1="60" x2="92" y2="60" stroke="#d6d3d1" stroke-width="1" opacity="0.5"/>
+      <polygon points="10,36 55,10 100,36" fill="#334155"/>
+      <path d="M10,36 L55,10 L100,36 L94,39 L55,17 L16,39 Z" fill="#f8fafc"/>
+      <rect x="25" y="41" width="15" height="12" rx="1" fill="${winFill}" stroke="#f8fafc" stroke-width="2" ${winGlow}/>
+      <rect x="70" y="41" width="15" height="12" rx="1" fill="${winFill}" stroke="#f8fafc" stroke-width="2" ${winGlow}/>
+      <rect x="25" y="57" width="15" height="11" rx="1" fill="${winFill}" stroke="#f8fafc" stroke-width="2" ${winGlow}/>
+      <rect x="70" y="57" width="15" height="11" rx="1" fill="${winFill}" stroke="#f8fafc" stroke-width="2" ${winGlow}/>
+      <rect x="47" y="52" width="16" height="22" rx="2" fill="#451a03" stroke="#f8fafc" stroke-width="1.5"/>
+      <circle cx="59" cy="64" r="1.6" fill="#fbbf24"/>
+      <ellipse cx="55" cy="76" rx="48" ry="5" fill="rgba(241,245,249,0.75)"/>
+    </svg>
+  `;
+}
+
 function renderMap() {
   housesContainer.innerHTML = '';
   let completed = 0;
@@ -120,6 +190,7 @@ function renderMap() {
 
     const giftCount = countChars(level.grid, 'G');
     const guardCount = level.guards.length;
+    const typeLabel = level.style === 'wood' ? 'Chata' : level.style === 'villa' ? 'Vila' : 'Dom';
 
     const btn = document.createElement('button');
     btn.className = 'house-node';
@@ -131,14 +202,12 @@ function renderMap() {
 
     const starText = stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : unlocked ? '☆☆☆' : '🔒';
     btn.innerHTML = `
-      <div class="house-roof"></div>
-      <div class="house-body">
-        <span class="house-window"></span>
-        <span class="house-window"></span>
+      ${getHouseSvg(level.style || 'brick', !unlocked)}
+      <div class="house-badge">
+        <div class="house-title">${typeLabel} ${level.id}</div>
+        <div class="house-meta">🎁 ${giftCount} · 👀 ${guardCount}</div>
+        <div class="house-stars">${starText}</div>
       </div>
-      <div class="house-title">Dom ${level.id}</div>
-      <div class="house-meta">🎁 ${giftCount} · 👀 ${guardCount}</div>
-      <div class="house-stars">${starText}</div>
     `;
 
     btn.addEventListener('click', () => {
