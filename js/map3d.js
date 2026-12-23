@@ -12,7 +12,7 @@ const WORLD_POSITIONS = [
   { x: 6, z: -4 },    // 7 Tehlový dom
   { x: -4, z: -3 },   // 8 Chata
   { x: -15, z: -1 },  // 9 Vila
-  { x: -1, z: -13 },  // 10 OBCHODNÉ CENTRUM
+  { x: -1, z: -15 },  // 10 OBCHODNÉ CENTRUM
 ];
 
 function std(color, roughness = 0.78, metalness = 0.0) {
@@ -142,50 +142,63 @@ function make3DBuilding(style, unlocked) {
     door.position.set(0, 0.88, 2.02);
     g.add(door);
   } else if (style === 'mall') {
-    // 3D VEĽKÉ OBCHODNÉ CENTRUM (Level 10!)
-    const hall = new THREE.Mesh(new THREE.BoxGeometry(11.4, 3.8, 6.2), std(0xe2e8f0, 0.4));
-    hall.position.y = 1.9;
+    // 3D OBROVSKÉ DVOJPOSCHODOVÉ OBCHODNÉ CENTRUM (Level 10!)
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(17.5, 7.2, 8.4), std(0xe2e8f0, 0.38));
+    hall.position.y = 3.6;
     hall.castShadow = true;
     hall.receiveShadow = true;
     g.add(hall);
 
-    const roofBorder = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.55, 6.6), std(0x0f172a, 0.45));
-    roofBorder.position.y = 3.95;
+    // Pás medzi poschodiami
+    const midBand = new THREE.Mesh(new THREE.BoxGeometry(17.9, 0.45, 8.8), std(0x1e293b, 0.45));
+    midBand.position.y = 3.65;
+    g.add(midBand);
+
+    // Tmavá strešná rímsa a svietiaci neónový pruh
+    const roofBorder = new THREE.Mesh(new THREE.BoxGeometry(18.2, 0.75, 9.0), std(0x0f172a, 0.42));
+    roofBorder.position.y = 7.35;
     g.add(roofBorder);
 
     const neon = new THREE.Mesh(
-      new THREE.BoxGeometry(11.9, 0.25, 6.7),
+      new THREE.BoxGeometry(18.35, 0.32, 9.15),
       new THREE.MeshBasicMaterial({ color: unlocked ? 0x38bdf8 : 0x475569 })
     );
-    neon.position.y = 3.6;
+    neon.position.y = 6.95;
     g.add(neon);
 
-    // Sklenený svetlík na streche
+    // Veľký sklenený svetlík na streche
     const skylight = new THREE.Mesh(
-      new THREE.BoxGeometry(6.8, 0.45, 2.6),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: unlocked ? 0.5 : 0.05 })
+      new THREE.BoxGeometry(10.8, 0.85, 3.8),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: unlocked ? 0.55 : 0.05 })
     );
-    skylight.position.y = 4.35;
+    skylight.position.y = 8.05;
     g.add(skylight);
 
-    // Výklady a vchod
-    const entrance = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.4, 0.14), winMat);
-    entrance.position.set(0, 1.2, 3.12);
+    // Prízemné výklady a hlavný vchod
+    const entrance = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.0, 0.16), winMat);
+    entrance.position.set(0, 1.5, 4.22);
     g.add(entrance);
-    [-3.7, 3.7].forEach((wx) => {
-      const shopWin = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.9, 0.14), winMat);
-      shopWin.position.set(wx, 1.45, 3.12);
+    [-5.6, 5.6].forEach((wx) => {
+      const shopWin = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.5, 0.16), winMat);
+      shopWin.position.set(wx, 1.65, 4.22);
       g.add(shopWin);
     });
 
+    // Druhé poschodie — veľké presklené okná
+    [-5.6, 0, 5.6].forEach((wx) => {
+      const upWin = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.3, 0.16), winMat);
+      upWin.position.set(wx, 5.35, 4.22);
+      g.add(upWin);
+    });
+
     // Zlatý nápis / znak na streche
-    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.1, 0.35), std(0x1e3a8a, 0.4));
-    signBoard.position.set(0, 4.75, 2.6);
+    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.65, 0.45), std(0x1e3a8a, 0.4));
+    signBoard.position.set(0, 8.6, 3.6);
     const signTrim = new THREE.Mesh(
-      new THREE.BoxGeometry(5.35, 0.16, 0.38),
+      new THREE.BoxGeometry(8.45, 0.22, 0.5),
       new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
     );
-    signTrim.position.set(0, 5.3, 2.6);
+    signTrim.position.set(0, 9.45, 3.6);
     g.add(signBoard, signTrim);
   } else {
     // 3D tehlový rodinný dom
@@ -233,8 +246,8 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
 
   // Pohľad zhora mierne nabok (3D diorama dedinky!)
   const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.5, 180);
-  camera.position.set(0, 27, 33);
-  camera.lookAt(0, 0, -1.5);
+  camera.position.set(0, 29, 36);
+  camera.lookAt(0, 0.5, -2.5);
 
   const ambient = new THREE.AmbientLight(0xd1fae5, 0.62);
   scene.add(ambient);
@@ -376,7 +389,7 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
         if (unlocked) onSelectLevel(idx);
       });
       labelsLayer.appendChild(label);
-      labelEls.push({ el: label, pos: new THREE.Vector3(pos.x, style === 'mall' ? 5.9 : 4.9, pos.z) });
+      labelEls.push({ el: label, pos: new THREE.Vector3(pos.x, style === 'mall' ? 10.2 : 4.9, pos.z) });
     });
   }
 
