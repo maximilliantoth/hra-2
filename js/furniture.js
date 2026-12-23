@@ -456,17 +456,18 @@ export function createMallShelf() {
   const shelfMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
   const priceStripMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
   const shelfHeight = 4.65; // po zväčšení 1.25x má ~5.8 m (skoro ako stena!)
+  const shelfWidth = 4.25;  // po zväčšení 1.25x má ~5.3 m (dlhé ako stena!)
 
   // Bočné stojky regálu
-  [-1.55, 1.55].forEach((sx) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, shelfHeight, 1.1), metalMat);
+  [-shelfWidth / 2, shelfWidth / 2].forEach((sx) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, shelfHeight, 1.12), metalMat);
     post.position.set(sx, shelfHeight / 2, 0);
     post.castShadow = true;
     group.add(post);
   });
 
   // Zadná stena regálu (celoplošná ako priečka)
-  const back = new THREE.Mesh(new THREE.BoxGeometry(3.12, shelfHeight, 0.14), metalMat);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(shelfWidth + 0.04, shelfHeight, 0.16), metalMat);
   back.position.set(0, shelfHeight / 2, -0.46);
   back.castShadow = true;
   group.add(back);
@@ -475,17 +476,17 @@ export function createMallShelf() {
   const productColors = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0xa855f7, 0x06b6d4, 0xf97316];
   const shelfHeights = [0.35, 1.05, 1.75, 2.45, 3.15, 3.85];
   shelfHeights.forEach((sy, levelIdx) => {
-    const board = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.09, 1.02), shelfMat);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(shelfWidth, 0.09, 1.02), shelfMat);
     board.position.set(0, sy, 0);
     board.receiveShadow = true;
     group.add(board);
 
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.055, 0.04), priceStripMat);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(shelfWidth - 0.05, 0.055, 0.04), priceStripMat);
     strip.position.set(0, sy - 0.01, 0.52);
     group.add(strip);
 
-    // Škatule s tovarom na každej polici
-    for (let i = -2; i <= 2; i++) {
+    // 7 škatúľ s tovarom na každej polici
+    for (let i = -3; i <= 3; i++) {
       const col = productColors[(levelIdx * 3 + i + 10) % productColors.length];
       const h = 0.34 + ((levelIdx + i + 5) % 3) * 0.1;
       const item = new THREE.Mesh(
@@ -499,7 +500,7 @@ export function createMallShelf() {
   });
 
   // Vrchná polica ako kryt regálu
-  const topCap = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.14, 1.12), metalMat);
+  const topCap = new THREE.Mesh(new THREE.BoxGeometry(shelfWidth + 0.12, 0.14, 1.14), metalMat);
   topCap.position.set(0, shelfHeight, 0);
   group.add(topCap);
 

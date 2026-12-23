@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=28';
-import { sound } from './sound.js?v=28';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=28';
-import { createFurnitureByIndex, createFurnitureByKind, createMallShelf, createCheckoutCounter, createMallDisplay } from './furniture.js?v=28';
-import { createCharacter } from './characters.js?v=28';
-import { createVillageMap3D } from './map3d.js?v=28';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=29';
+import { sound } from './sound.js?v=29';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=29';
+import { createFurnitureByIndex, createFurnitureByKind, createMallShelf, createCheckoutCounter, createMallDisplay } from './furniture.js?v=29';
+import { createCharacter } from './characters.js?v=29';
+import { createVillageMap3D } from './map3d.js?v=29';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -337,23 +337,34 @@ function buildLevel(level) {
   const worldW = cols * TILE;
   const worldH = rows * TILE;
 
-  // Svetlá: tmavšia nočná atmosféra + skutočné 3D tiene za rohmi stien!
-  const ambient = new THREE.AmbientLight(0x94a3b8, 0.2);
+  // Svetlá: v obchodnom centre extra hustá tma — strážcu uvidíš až zblízka!
+  const isMall = level.style === 'mall';
+  scene.background = new THREE.Color(isMall ? 0x03060c : 0x0b2e1a);
+  scene.fog = new THREE.Fog(isMall ? 0x03060c : 0x0b2e1a, isMall ? 4.5 : 24, isMall ? 15.5 : 90);
+
+  const ambient = new THREE.AmbientLight(isMall ? 0x64748b : 0x94a3b8, isMall ? 0.05 : 0.2);
   levelGroup.add(ambient);
 
-  const moonLight = new THREE.DirectionalLight(0xc7d2fe, 0.26);
+  const moonLight = new THREE.DirectionalLight(0xc7d2fe, isMall ? 0.06 : 0.26);
   moonLight.position.set(worldW * 0.4, 18, worldH + 10);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.width = 1024;
   moonLight.shadow.mapSize.height = 1024;
   levelGroup.add(moonLight);
 
-  const warmLight = new THREE.PointLight(0xffd27d, 0.55, worldW * 1.8);
+  const warmLight = new THREE.PointLight(0xffd27d, isMall ? 0.1 : 0.55, worldW * 1.8);
   warmLight.position.set(worldW / 2, 5.6, worldH / 2);
   levelGroup.add(warmLight);
 
-  // Hráčova baterka so skutočným 3D tieňom (za rohmi stien je tma!)
-  playerLight = new THREE.SpotLight(0xfffbeb, 3.8, 34, Math.PI * 0.34, 0.45, 1.1);
+  // Hráčova baterka so skutočným 3D tieňom (v obchodnom centre krátky dosah!)
+  playerLight = new THREE.SpotLight(
+    0xfffbeb,
+    isMall ? 3.2 : 3.8,
+    isMall ? 13.5 : 34,
+    isMall ? Math.PI * 0.24 : Math.PI * 0.34,
+    0.55,
+    isMall ? 1.4 : 1.1
+  );
   playerLight.castShadow = true;
   playerLight.shadow.mapSize.width = 1024;
   playerLight.shadow.mapSize.height = 1024;
@@ -591,7 +602,7 @@ function buildLevel(level) {
           mallMesh.scale.set(1.25, 1.25, 1.25);
           mallMesh.position.set(x, 0, z);
           levelGroup.add(mallMesh);
-          addSolidBox(x, z, ch === 'W' ? 1.85 : 1.95, ch === 'W' ? 0.72 : 0.72, true);
+          addSolidBox(x, z, ch === 'W' ? 1.85 : ch === 'E' ? 1.75 : 2.6, ch === 'W' ? 0.72 : ch === 'E' ? 1.15 : 0.72, true);
           if (hideKind === 'shelf') {
             hideSpots.push({
               x,
@@ -1473,8 +1484,9 @@ function updateGuards(dt) {
     g.group.position.set(g.x, 0, g.z);
     g.group.rotation.y = g.angle;
 
-    // Tieň za rohmi stien: ak je medzi hráčom a človekom stena, nevidno ho!
-    const visibleToPlayer = hasLineOfSight(playerPos.x, playerPos.z, g.x, g.z, true);
+    // Tieň za rohmi stien (+ v tme obchodného centra vidíš strážcu len zblízka!)
+    const maxSight = currentLevel.style === 'mall' ? 11.2 : 999;
+    const visibleToPlayer = pDist < maxSight && hasLineOfSight(playerPos.x, playerPos.z, g.x, g.z, true);
     g.visibleToPlayer = visibleToPlayer;
     g.group.visible = visibleToPlayer;
 
