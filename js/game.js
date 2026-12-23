@@ -1,0 +1,1098 @@
+import * as THREE from 'three';
+import { LEVELS, MAP_POSITIONS } from './levels.js';
+import { sound } from './sound.js';
+
+const TILE = 3.0;
+const PLAYER_RADIUS = 0.52;
+const STAND_EYE_Y = 1.58;
+const SNEAK_EYE_Y = 0.96;
+const WALK_SPEED = 5.4;
+const SNEAK_SPEED = 2.9;
+const STORAGE_KEY = 'grinch_stealth_progress_v1';
+
+// ====== STAV HRY (Game State) ======
+const state = {
+  screen: 'map', // 'map' | 'game'
+  levelIndex: 0,
+  playing: false,
+  ended: false,
+  elapsed: 0,
+  giftsCollected: 0,
+  giftsTotal: 0,
+  detection: 0, // 0..1
+  noise: 0, // 0..1
+  stepTimer: 0,
+  yaw: 0,
+  pitch: -0.05,
+  sneaking: false,
+  draggingLook: false,
+  lastPointerX: 0,
+  lastPointerY: 0,
+  keys: new Set(),
+  progress: loadProgress(),
+};
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        unlocked: Math.max(1, Math.min(10, parsed.unlocked || 1)),
+        stars: parsed.stars || {},
+      };
+    }
+  } catch {
+    // ak localStorage nie je dostupný, použijeme default
+  }
+  return { unlocked: 1, stars: {} };
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.progress));
+  } catch {
+    // ignoruj chybu ukladania
+  }
+}
+
+// ====== DOM ELEMENTY ======
+const mapScreen = document.getElementById('map-screen');
+const gameScreen = document.getElementById('game-screen');
+const housesContainer = document.getElementById('houses-container');
+const completedCountEl = document.getElementById('completed-count');
+const totalStarsEl = document.getElementById('total-stars');
+const btnResetProgress = document.getElementById('btn-reset-progress');
+
+const gameContainer = document.getElementById('game-container');
+const hudLevelName = document.getElementById('hud-level-name');
+const hudGifts = document.getElementById('hud-gifts');
+const hudTimer = document.getElementById('hud-timer');
+const hudMode = document.getElementById('hud-mode');
+const hudModeText = document.getElementById('hud-mode-text');
+const hudMessage = document.getElementById('hud-message');
+const noiseBar = document.getElementById('noise-bar');
+const detectionBar = document.getElementById('detection-bar');
+const dangerVignette = document.getElementById('danger-vignette');
+const sneakVignette = document.getElementById('sneak-vignette');
+const minimap = document.getElementById('minimap');
+const minimapCtx = minimap.getContext('2d');
+
+const startOverlay = document.getElementById('start-overlay');
+const overlayLevelTitle = document.getElementById('overlay-level-title');
+const overlayLevelDesc = document.getElementById('overlay-level-desc');
+const caughtOverlay = document.getElementById('caught-overlay');
+const winOverlay = document.getElementById('win-overlay');
+const winStarsEl = document.getElementById('win-stars');
+const winSummaryEl = document.getElementById('win-summary');
+const btnNextLevel = document.getElementById('btn-next-level');
+
+// ====== MAPA 10 DOMOV ======
+function renderMap() {
+  housesContainer.innerHTML = '';
+  let completed = 0;
+  let totalStars = 0;
+
+  LEVELS.forEach((level, idx) => {
+    const pos = MAP_POSITIONS[idx];
+    const unlocked = level.id <= state.progress.unlocked;
+    const stars = state.progress.stars[level.id] || 0;
+    if (stars > 0) completed++;
+    totalStars += stars;
+
+    const giftCount = countChars(level.grid, 'G');
+    const guardCount = level.guards.length;
+
+    const btn = document.createElement('button');
+    btn.className = 'house-node';
+    btn.style.left = `${pos.x}%`;
+    btn.style.top = `${pos.y}%`;
+    if (!unlocked) btn.classList.add('locked');
+    else if (stars > 0) btn.classList.add('completed');
+    else btn.classList.add('unlocked');
+
+    const starText = stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : unlocked ? '☆☆☆' : '🔒';
+    btn.innerHTML = `
+      <div class="house-roof"></div>
+      <div class="house-body">
+        <span class="house-window"></span>
+        <span class="house-window"></span>
+      </div>
+      <div class="house-title">Dom ${level.id}</div>
+      <div class="house-meta">🎁 ${giftCount} · 👀 ${guardCount}</div>
+      <div class="house-stars">${starText}</div>
+    `;
+
+    btn.addEventListener('click', () => {
+      if (!unlocked) return;
+      sound.ensureContext();
+      startLevel(idx);
+    });
+
+    housesContainer.appendChild(btn);
+  });
+
+  completedCountEl.textContent = String(completed);
+  totalStarsEl.textContent = String(totalStars);
+}
+
+function countChars(grid, ch) {
+  let n = 0;
+  for (const row of grid) {
+    for (const c of row) if (c === ch) n++;
+  }
+  return n;
+}
+
+function showMapScreen() {
+  exitPointerLock();
+  state.screen = 'map';
+  state.playing = false;
+  state.keys.clear();
+  gameScreen.classList.remove('active');
+  mapScreen.classList.add('active');
+  renderMap();
+}
+
+// ====== THREE.JS SCÉNA ======
+let renderer, scene, camera;
+let levelGroup = null;
+let currentLevel = null;
+let solidBoxes = [];
+let gifts = [];
+let guards = [];
+let exitDoor = null;
+let playerPos = new THREE.Vector3();
+let snowPoints = null;
+
+function initThree() {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  gameContainer.appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b1830);
+  scene.fog = new THREE.Fog(0x0b1830, 14, 48);
+
+  camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.rotation.order = 'YXZ';
+
+  window.addEventListener('resize', () => {
+    if (!renderer || !camera) return;
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Klik na 3D scénu uzamkne myš, keď sme v hre
+  renderer.domElement.addEventListener('mousedown', (e) => {
+    if (state.screen !== 'game' || !state.playing || state.ended) return;
+    sound.ensureContext();
+    if (document.pointerLockElement !== renderer.domElement) {
+      if (renderer.domElement.requestPointerLock) {
+        Promise.resolve(renderer.domElement.requestPointerLock()).catch(() => {});
+      }
+      state.draggingLook = true;
+      state.lastPointerX = e.clientX;
+      state.lastPointerY = e.clientY;
+    }
+  });
+}
+
+function tileToWorld(gx, gz) {
+  return {
+    x: (gx + 0.5) * TILE,
+    z: (gz + 0.5) * TILE,
+  };
+}
+
+function buildLevel(level) {
+  if (levelGroup) {
+    scene.remove(levelGroup);
+  }
+  levelGroup = new THREE.Group();
+  scene.add(levelGroup);
+
+  currentLevel = level;
+  solidBoxes = [];
+  gifts = [];
+  guards = [];
+  exitDoor = null;
+
+  const rows = level.grid.length;
+  const cols = level.grid[0].length;
+  const worldW = cols * TILE;
+  const worldH = rows * TILE;
+
+  // Svetlá (zimná atmosféra + teplé svetlo vnútri domu)
+  const ambient = new THREE.AmbientLight(0xdbeafe, 0.58);
+  levelGroup.add(ambient);
+
+  const moonLight = new THREE.DirectionalLight(0xc7d2fe, 0.65);
+  moonLight.position.set(worldW * 0.4, 18, worldH + 10);
+  moonLight.castShadow = true;
+  moonLight.shadow.mapSize.width = 1024;
+  moonLight.shadow.mapSize.height = 1024;
+  levelGroup.add(moonLight);
+
+  const warmLight = new THREE.PointLight(0xffd27d, 1.4, worldW * 2.2);
+  warmLight.position.set(worldW / 2, 4.2, worldH / 2);
+  levelGroup.add(warmLight);
+
+  // Sneh okolo domu
+  const snowGeo = new THREE.PlaneGeometry(worldW + 40, worldH + 40);
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9 });
+  const snowGround = new THREE.Mesh(snowGeo, snowMat);
+  snowGround.rotation.x = -Math.PI / 2;
+  snowGround.position.set(worldW / 2, -0.05, worldH / 2);
+  snowGround.receiveShadow = true;
+  levelGroup.add(snowGround);
+
+  // Drevená podlaha domu
+  const floorGeo = new THREE.BoxGeometry(worldW - 0.1, 0.1, worldH - 0.1);
+  const floorMat = new THREE.MeshStandardMaterial({ color: level.floorColor, roughness: 0.78 });
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.position.set(worldW / 2, 0, worldH / 2);
+  floor.receiveShadow = true;
+  levelGroup.add(floor);
+
+  // Strop s jemným svetlom
+  const ceilingGeo = new THREE.PlaneGeometry(worldW, worldH);
+  const ceilingMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.95,
+    side: THREE.DoubleSide,
+  });
+  const ceiling = new THREE.Mesh(ceilingGeo, ceilingMat);
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.set(worldW / 2, 3.6, worldH / 2);
+  levelGroup.add(ceiling);
+
+  // Materiály
+  const wallMat = new THREE.MeshStandardMaterial({ color: level.wallColor, roughness: 0.7 });
+  const baseboardMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+  const boxMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 });
+  const treeMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.9 });
+
+  for (let gz = 0; gz < rows; gz++) {
+    for (let gx = 0; gx < cols; gx++) {
+      const ch = level.grid[gz][gx];
+      const { x, z } = tileToWorld(gx, gz);
+
+      if (ch === '#') {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(TILE, 3.6, TILE), wallMat);
+        wall.position.set(x, 1.8, z);
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        levelGroup.add(wall);
+
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(TILE + 0.04, 0.22, TILE + 0.04), baseboardMat);
+        trim.position.set(x, 0.11, z);
+        levelGroup.add(trim);
+
+        addSolidBox(x, z, TILE / 2, TILE / 2, true);
+      } else if (ch === 'D') {
+        // Vchodové dvere (štart + únikový východ)
+        const doorMat = new THREE.MeshStandardMaterial({
+          color: 0x7f1d1d,
+          emissive: 0x220000,
+          emissiveIntensity: 0.4,
+          roughness: 0.6,
+        });
+        const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(TILE * 0.92, 3.0, 0.3), doorMat);
+        doorMesh.position.set(x, 1.5, z + TILE * 0.35);
+        levelGroup.add(doorMesh);
+
+        // Svetelný maják (svieti zeleno keď máš všetky darčeky)
+        const beaconMat = new THREE.MeshBasicMaterial({
+          color: 0x22c55e,
+          transparent: true,
+          opacity: 0.0,
+        });
+        const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 3.2, 16, 1, true), beaconMat);
+        beacon.position.set(x, 1.6, z - 0.8);
+        levelGroup.add(beacon);
+
+        const doorLight = new THREE.PointLight(0x4ade80, 0, 10);
+        doorLight.position.set(x, 1.8, z - 0.8);
+        levelGroup.add(doorLight);
+
+        exitDoor = {
+          x,
+          z: z - 0.6,
+          gx,
+          gz,
+          doorMat,
+          beaconMat,
+          doorLight,
+        };
+
+        // Hráč začína pred dverami smerom do domu
+        playerPos.set(x, STAND_EYE_Y, z - TILE * 0.82);
+        state.yaw = 0; // pozerá na -Z (do domu)
+        state.pitch = -0.04;
+      } else if (ch === 'G') {
+        gifts.push(createGift(x, z));
+      } else if (ch === 'T') {
+        const treeGroup = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.8, 8), trunkMat);
+        trunk.position.y = 0.4;
+        treeGroup.add(trunk);
+
+        const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.05, 1.5, 9), treeMat);
+        c1.position.y = 1.25;
+        treeGroup.add(c1);
+
+        const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.78, 1.3, 9), treeMat);
+        c2.position.y = 2.05;
+        treeGroup.add(c2);
+
+        const star = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.2),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.9 })
+        );
+        star.position.y = 2.85;
+        treeGroup.add(star);
+
+        // Pár farebných ozdôb
+        const ornamentColors = [0xef4444, 0xfbbf24, 0x38bdf8];
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2;
+          const orb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.09, 8, 8),
+            new THREE.MeshStandardMaterial({
+              color: ornamentColors[i % ornamentColors.length],
+              emissive: ornamentColors[i % ornamentColors.length],
+              emissiveIntensity: 0.45,
+            })
+          );
+          orb.position.set(Math.cos(ang) * 0.72, 1.05 + (i % 2) * 0.55, Math.sin(ang) * 0.72);
+          treeGroup.add(orb);
+        }
+
+        treeGroup.position.set(x, 0, z);
+        levelGroup.add(treeGroup);
+        addSolidBox(x, z, 0.8, 0.8, true);
+      } else if (ch === 'B') {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.35, 1.65), boxMat);
+        box.position.set(x, 0.68, z);
+        box.castShadow = true;
+        box.receiveShadow = true;
+        levelGroup.add(box);
+        addSolidBox(x, z, 0.86, 0.86, true);
+      }
+    }
+  }
+
+  // Obyvatelia domu (strážcovia)
+  level.guards.forEach((gDef) => {
+    guards.push(createGuard(gDef));
+  });
+
+  // Padajúci sneh okolo okolia
+  const snowCount = 160;
+  const positions = new Float32Array(snowCount * 3);
+  for (let i = 0; i < snowCount; i++) {
+    positions[i * 3] = Math.random() * (worldW + 24) - 12;
+    positions[i * 3 + 1] = Math.random() * 12;
+    positions[i * 3 + 2] = Math.random() * (worldH + 24) - 12;
+  }
+  const snowParticlesGeo = new THREE.BufferGeometry();
+  snowParticlesGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  snowPoints = new THREE.Points(
+    snowParticlesGeo,
+    new THREE.PointsMaterial({ color: 0xffffff, size: 0.14, transparent: true, opacity: 0.65 })
+  );
+  levelGroup.add(snowPoints);
+
+  state.giftsTotal = gifts.length;
+  state.giftsCollected = 0;
+  state.elapsed = 0;
+  state.detection = 0;
+  state.noise = 0;
+  state.ended = false;
+  updateHud();
+}
+
+function addSolidBox(cx, cz, halfW, halfD, blocksSight) {
+  solidBoxes.push({
+    minX: cx - halfW,
+    maxX: cx + halfW,
+    minZ: cz - halfD,
+    maxZ: cz + halfD,
+    blocksSight,
+  });
+}
+
+function createGift(x, z) {
+  const palette = [0xef4444, 0x3b82f6, 0x22c55e, 0xa855f7, 0xf59e0b];
+  const color = palette[Math.floor(Math.random() * palette.length)];
+
+  const group = new THREE.Group();
+  const boxMat = new THREE.MeshStandardMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity: 0.25,
+    roughness: 0.4,
+  });
+  const ribbonMat = new THREE.MeshStandardMaterial({
+    color: 0xfde047,
+    emissive: 0xfacc15,
+    emissiveIntensity: 0.45,
+    roughness: 0.3,
+  });
+
+  const cube = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.72, 0.76), boxMat);
+  cube.castShadow = true;
+  group.add(cube);
+
+  const ribbon1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.76, 0.14), ribbonMat);
+  const ribbon2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.76, 0.8), ribbonMat);
+  group.add(ribbon1, ribbon2);
+
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 8, 12), ribbonMat);
+  bow.rotation.x = Math.PI / 2;
+  bow.position.y = 0.42;
+  group.add(bow);
+
+  group.position.set(x, 0.48, z);
+  levelGroup.add(group);
+
+  return { x, z, group, collected: false, phase: Math.random() * Math.PI * 2 };
+}
+
+function createGuard(def) {
+  const start = tileToWorld(def.path[0][0], def.path[0][1]);
+  const group = new THREE.Group();
+
+  // Telo obyvateľa (vianočný sveter)
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.44, 1.35, 12),
+    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.7 })
+  );
+  body.position.y = 0.7;
+  body.castShadow = true;
+  group.add(body);
+
+  // Hlava
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 12, 12),
+    new THREE.MeshStandardMaterial({ color: 0xfcd5b5, roughness: 0.65 })
+  );
+  head.position.y = 1.62;
+  group.add(head);
+
+  // Oči (ukazujú smer pohľadu)
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eyeMat);
+  const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eyeMat);
+  eyeL.position.set(-0.09, 1.65, 0.24);
+  eyeR.position.set(0.09, 1.65, 0.24);
+  group.add(eyeL, eyeR);
+
+  // Zelená čiapka alebo čelenka
+  const hat = new THREE.Mesh(
+    new THREE.ConeGeometry(0.28, 0.45, 10),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.8 })
+  );
+  hat.position.y = 2.02;
+  group.add(hat);
+
+  // Viditeľný zorný kužeľ na zemi (vision cone ako v Robbery Bob!)
+  const coneGeo = new THREE.CircleGeometry(
+    def.viewDist,
+    24,
+    -def.viewAngle,
+    def.viewAngle * 2
+  );
+  const coneMat = new THREE.MeshBasicMaterial({
+    color: 0xfacc15,
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const cone = new THREE.Mesh(coneGeo, coneMat);
+  cone.rotation.x = -Math.PI / 2;
+  cone.rotation.z = -Math.PI / 2; // smer +Z v lokálnom priestore
+  cone.position.y = 0.08;
+  group.add(cone);
+
+  group.position.set(start.x, 0, start.z);
+  levelGroup.add(group);
+
+  const waypoints = def.path.map(([gx, gz]) => tileToWorld(gx, gz));
+
+  return {
+    group,
+    coneMat,
+    x: start.x,
+    z: start.z,
+    angle: 0, // 0 znamená smer +Z
+    speed: def.speed,
+    viewDist: def.viewDist,
+    viewAngle: def.viewAngle,
+    waypoints,
+    wpIndex: waypoints.length > 1 ? 1 : 0,
+    alerted: false,
+    investigateTimer: 0,
+    investigateTarget: null,
+  };
+}
+
+// ====== SPUSTENIE LEVELU ======
+function startLevel(index) {
+  state.levelIndex = index;
+  const level = LEVELS[index];
+  state.screen = 'game';
+  state.playing = false;
+  state.ended = false;
+  state.keys.clear();
+
+  mapScreen.classList.remove('active');
+  gameScreen.classList.add('active');
+  caughtOverlay.classList.add('hidden');
+  winOverlay.classList.add('hidden');
+  startOverlay.classList.remove('hidden');
+  hudMessage.classList.add('hidden');
+
+  overlayLevelTitle.textContent = level.name;
+  overlayLevelDesc.textContent = level.desc;
+  hudLevelName.textContent = level.name;
+
+  buildLevel(level);
+  renderer.render(scene, camera);
+}
+
+function resumePlay() {
+  startOverlay.classList.add('hidden');
+  state.playing = true;
+  sound.ensureContext();
+  if (renderer.domElement.requestPointerLock) {
+    try {
+      Promise.resolve(renderer.domElement.requestPointerLock()).catch(() => {});
+    } catch {
+      // fallback drag-to-look zostáva funkčný
+    }
+  }
+}
+
+function exitPointerLock() {
+  if (document.pointerLockElement && document.exitPointerLock) {
+    document.exitPointerLock();
+  }
+}
+
+// ====== KOLÍZIE A VIDITEĽNOSŤ ======
+function resolveCircleCollisions(x, z, radius) {
+  let nx = x;
+  let nz = z;
+  for (const box of solidBoxes) {
+    const closestX = Math.max(box.minX, Math.min(nx, box.maxX));
+    const closestZ = Math.max(box.minZ, Math.min(nz, box.maxZ));
+    const dx = nx - closestX;
+    const dz = nz - closestZ;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < radius * radius) {
+      const dist = Math.sqrt(distSq);
+      if (dist > 0.0001) {
+        const push = radius - dist;
+        nx += (dx / dist) * push;
+        nz += (dz / dist) * push;
+      } else {
+        nx += radius;
+      }
+    }
+  }
+  return { x: nx, z: nz };
+}
+
+function hasLineOfSight(x1, z1, x2, z2) {
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const dist = Math.hypot(dx, dz);
+  const steps = Math.max(2, Math.ceil(dist / 0.35));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const px = x1 + dx * t;
+    const pz = z1 + dz * t;
+    for (const box of solidBoxes) {
+      if (!box.blocksSight) continue;
+      if (px >= box.minX && px <= box.maxX && pz >= box.minZ && pz <= box.maxZ) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// ====== VSTUPY (Klávesnica + Myš) ======
+window.addEventListener('keydown', (e) => {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+    e.preventDefault();
+  }
+  state.keys.add(e.code);
+
+  if (e.code === 'Escape' && state.screen === 'game' && !state.ended) {
+    state.playing = false;
+    state.keys.clear();
+    startOverlay.classList.remove('hidden');
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  state.keys.delete(e.code);
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (state.screen !== 'game' || !state.playing || state.ended) return;
+  const sensitivity = 0.0024;
+  if (document.pointerLockElement === renderer.domElement) {
+    state.yaw -= e.movementX * sensitivity;
+    state.pitch -= e.movementY * sensitivity;
+  } else if (state.draggingLook) {
+    const dx = e.clientX - state.lastPointerX;
+    const dy = e.clientY - state.lastPointerY;
+    state.lastPointerX = e.clientX;
+    state.lastPointerY = e.clientY;
+    state.yaw -= dx * sensitivity * 1.6;
+    state.pitch -= dy * sensitivity * 1.4;
+  }
+  state.pitch = Math.max(-0.85, Math.min(0.65, state.pitch));
+});
+
+window.addEventListener('mouseup', () => {
+  state.draggingLook = false;
+});
+
+// Tlačidlá UI
+document.getElementById('btn-play').addEventListener('click', resumePlay);
+document.getElementById('btn-overlay-map').addEventListener('click', showMapScreen);
+document.getElementById('btn-hud-map').addEventListener('click', showMapScreen);
+document.getElementById('btn-retry').addEventListener('click', () => {
+  startLevel(state.levelIndex);
+  resumePlay();
+});
+document.getElementById('btn-caught-map').addEventListener('click', showMapScreen);
+document.getElementById('btn-win-retry').addEventListener('click', () => {
+  startLevel(state.levelIndex);
+  resumePlay();
+});
+document.getElementById('btn-win-map').addEventListener('click', showMapScreen);
+btnNextLevel.addEventListener('click', () => {
+  const nextIdx = state.levelIndex + 1;
+  if (nextIdx < LEVELS.length) {
+    startLevel(nextIdx);
+    resumePlay();
+  } else {
+    showMapScreen();
+  }
+});
+
+btnResetProgress.addEventListener('click', () => {
+  state.progress = { unlocked: 1, stars: {} };
+  saveProgress();
+  renderMap();
+});
+
+// ====== HLAVNÝ HERNÝ CYKLUS (Game Loop) ======
+let lastTime = performance.now();
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (state.screen === 'game' && currentLevel) {
+    if (state.playing && !state.ended) {
+      updatePlayer(dt);
+      updateGifts(dt, now);
+      updateGuards(dt);
+      updateExit();
+      state.elapsed += dt;
+      updateHud();
+    } else {
+      // Jemná animácia darčekov aj pred štartom
+      updateGifts(dt, now, true);
+    }
+
+    if (snowPoints) {
+      const posArr = snowPoints.geometry.attributes.position.array;
+      for (let i = 0; i < posArr.length; i += 3) {
+        posArr[i + 1] -= dt * 1.4;
+        if (posArr[i + 1] < 0) posArr[i + 1] = 12;
+      }
+      snowPoints.geometry.attributes.position.needsUpdate = true;
+    }
+
+    renderer.render(scene, camera);
+    drawMinimap();
+  }
+}
+
+function updatePlayer(dt) {
+  // Záložné otáčanie šípkami ← →
+  if (state.keys.has('ArrowLeft')) state.yaw += dt * 2.2;
+  if (state.keys.has('ArrowRight')) state.yaw -= dt * 2.2;
+
+  const sneaking = state.keys.has('ShiftLeft') || state.keys.has('ShiftRight');
+  state.sneaking = sneaking;
+
+  const forwardX = -Math.sin(state.yaw);
+  const forwardZ = -Math.cos(state.yaw);
+  const rightX = Math.cos(state.yaw);
+  const rightZ = -Math.sin(state.yaw);
+
+  let moveX = 0;
+  let moveZ = 0;
+  if (state.keys.has('KeyW') || state.keys.has('ArrowUp')) {
+    moveX += forwardX;
+    moveZ += forwardZ;
+  }
+  if (state.keys.has('KeyS') || state.keys.has('ArrowDown')) {
+    moveX -= forwardX;
+    moveZ -= forwardZ;
+  }
+  if (state.keys.has('KeyD')) {
+    moveX += rightX;
+    moveZ += rightZ;
+  }
+  if (state.keys.has('KeyA')) {
+    moveX -= rightX;
+    moveZ -= rightZ;
+  }
+
+  const mag = Math.hypot(moveX, moveZ);
+  const moving = mag > 0.01;
+  if (moving) {
+    moveX /= mag;
+    moveZ /= mag;
+    const speed = sneaking ? SNEAK_SPEED : WALK_SPEED;
+    const resolved = resolveCircleCollisions(
+      playerPos.x + moveX * speed * dt,
+      playerPos.z + moveZ * speed * dt,
+      PLAYER_RADIUS
+    );
+    playerPos.x = resolved.x;
+    playerPos.z = resolved.z;
+
+    // Zvuk krokov & hluk
+    state.stepTimer -= dt;
+    if (state.stepTimer <= 0) {
+      sound.step(sneaking);
+      state.stepTimer = sneaking ? 0.48 : 0.31;
+    }
+    const targetNoise = sneaking ? 0.16 : 0.85;
+    state.noise += (targetNoise - state.noise) * Math.min(1, dt * 8);
+  } else {
+    state.noise = Math.max(0, state.noise - dt * 2.5);
+  }
+
+  // Plynulé zníženie kamery v Sneaky mode
+  const targetY = sneaking ? SNEAK_EYE_Y : STAND_EYE_Y;
+  playerPos.y += (targetY - playerPos.y) * Math.min(1, dt * 10);
+
+  camera.position.copy(playerPos);
+  camera.rotation.y = state.yaw;
+  camera.rotation.x = state.pitch;
+}
+
+function updateGifts(dt, now, visualOnly = false) {
+  for (const gift of gifts) {
+    if (gift.collected) continue;
+    gift.group.rotation.y += dt * 1.6;
+    gift.group.position.y = 0.48 + Math.sin(now * 0.003 + gift.phase) * 0.1;
+
+    if (!visualOnly) {
+      const dist = Math.hypot(playerPos.x - gift.x, playerPos.z - gift.z);
+      if (dist < 1.35) {
+        gift.collected = true;
+        gift.group.visible = false;
+        state.giftsCollected++;
+        if (state.giftsCollected >= state.giftsTotal) {
+          sound.allGifts();
+          showBanner('Máš všetky darčeky! Utekaj ku vchodovým dverám! 🚪');
+        } else {
+          sound.gift();
+        }
+      }
+    }
+  }
+}
+
+function updateGuards(dt) {
+  let seenThisFrame = false;
+
+  for (const g of guards) {
+    // Reakcia na hluk, ak hráč beží bez Shiftu blízko
+    const distToPlayer = Math.hypot(playerPos.x - g.x, playerPos.z - g.z);
+    if (state.noise > 0.5 && distToPlayer < 6.2 && !g.alerted) {
+      if (hasLineOfSight(g.x, g.z, playerPos.x, playerPos.z)) {
+        g.investigateTarget = { x: playerPos.x, z: playerPos.z };
+        g.investigateTimer = 2.0;
+        sound.alert();
+      }
+    }
+
+    // Cieľ pohybu (hliadka alebo vyšetrovanie hluku)
+    let target = g.waypoints[g.wpIndex];
+    if (g.investigateTimer > 0 && g.investigateTarget) {
+      target = g.investigateTarget;
+      g.investigateTimer -= dt;
+      if (g.investigateTimer <= 0) {
+        g.investigateTarget = null;
+      }
+    }
+
+    const dx = target.x - g.x;
+    const dz = target.z - g.z;
+    const d = Math.hypot(dx, dz);
+
+    if (d < 0.25) {
+      if (!g.investigateTarget && g.waypoints.length > 1) {
+        g.wpIndex = (g.wpIndex + 1) % g.waypoints.length;
+      }
+    } else {
+      const targetAngle = Math.atan2(dx, dz);
+      // Plynulé otáčanie strážcu
+      let diff = targetAngle - g.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      g.angle += diff * Math.min(1, dt * 4.5);
+
+      const moveSpeed = g.alerted ? g.speed * 1.18 : g.speed;
+      const next = resolveCircleCollisions(
+        g.x + (dx / d) * moveSpeed * dt,
+        g.z + (dz / d) * moveSpeed * dt,
+        0.42
+      );
+      g.x = next.x;
+      g.z = next.z;
+    }
+
+    g.group.position.set(g.x, 0, g.z);
+    g.group.rotation.y = g.angle;
+
+    // Detekcia hráča v zornom kuželi
+    const toPx = playerPos.x - g.x;
+    const toPz = playerPos.z - g.z;
+    const pDist = Math.hypot(toPx, toPz);
+    const effectiveRange = state.sneaking ? g.viewDist * 0.85 : g.viewDist;
+
+    let seesPlayer = false;
+    if (pDist < effectiveRange) {
+      const angleToPlayer = Math.atan2(toPx, toPz);
+      let aDiff = angleToPlayer - g.angle;
+      while (aDiff > Math.PI) aDiff -= Math.PI * 2;
+      while (aDiff < -Math.PI) aDiff += Math.PI * 2;
+
+      if (Math.abs(aDiff) < g.viewAngle || pDist < 1.1) {
+        if (hasLineOfSight(g.x, g.z, playerPos.x, playerPos.z)) {
+          seesPlayer = true;
+        }
+      }
+    }
+
+    if (seesPlayer) {
+      seenThisFrame = true;
+      if (!g.alerted) sound.alert();
+      g.alerted = true;
+      g.coneMat.color.setHex(0xef4444);
+      g.coneMat.opacity = 0.42;
+      // Čím bližšie si, tým rýchlejšie sa naplní odhalenie
+      const speedFactor = 0.95 + (1 - Math.min(1, pDist / effectiveRange)) * 1.4;
+      state.detection = Math.min(1, state.detection + dt * speedFactor);
+    } else {
+      g.alerted = false;
+      if (g.investigateTimer > 0) {
+        g.coneMat.color.setHex(0xf97316);
+        g.coneMat.opacity = 0.3;
+      } else {
+        g.coneMat.color.setHex(0xfacc15);
+        g.coneMat.opacity = 0.2;
+      }
+    }
+  }
+
+  if (!seenThisFrame) {
+    state.detection = Math.max(0, state.detection - dt * 0.55);
+  }
+
+  if (state.detection >= 1) {
+    triggerCaught();
+  }
+}
+
+function updateExit() {
+  if (!exitDoor) return;
+  const ready = state.giftsCollected >= state.giftsTotal;
+  if (ready) {
+    exitDoor.doorMat.emissive.setHex(0x22c55e);
+    exitDoor.doorMat.emissiveIntensity = 0.9;
+    exitDoor.beaconMat.opacity = 0.35;
+    exitDoor.doorLight.intensity = 2.2;
+
+    const d = Math.hypot(playerPos.x - exitDoor.x, playerPos.z - exitDoor.z);
+    if (d < 1.8) {
+      triggerWin();
+    }
+  }
+}
+
+function showBanner(text) {
+  hudMessage.textContent = text;
+  hudMessage.classList.remove('hidden');
+}
+
+function triggerCaught() {
+  state.ended = true;
+  state.playing = false;
+  exitPointerLock();
+  sound.caught();
+  caughtOverlay.classList.remove('hidden');
+}
+
+function triggerWin() {
+  state.ended = true;
+  state.playing = false;
+  exitPointerLock();
+  sound.win();
+
+  const level = currentLevel;
+  let stars = 1;
+  if (state.elapsed <= level.targetTime * 1.4) stars = 2;
+  if (state.elapsed <= level.targetTime) stars = 3;
+
+  const prev = state.progress.stars[level.id] || 0;
+  if (stars > prev) state.progress.stars[level.id] = stars;
+  if (level.id < LEVELS.length && state.progress.unlocked < level.id + 1) {
+    state.progress.unlocked = level.id + 1;
+  }
+  saveProgress();
+
+  winStarsEl.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  winSummaryEl.textContent = `Čas: ${formatTime(state.elapsed)} (cieľ pre 3★: ${formatTime(level.targetTime)})`;
+  btnNextLevel.textContent = state.levelIndex + 1 < LEVELS.length ? 'Ďalší dom →' : 'Späť na mapu';
+  winOverlay.classList.remove('hidden');
+}
+
+function formatTime(sec) {
+  const s = Math.floor(sec);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function updateHud() {
+  hudGifts.textContent = `${state.giftsCollected} / ${state.giftsTotal}`;
+  hudTimer.textContent = formatTime(state.elapsed);
+  noiseBar.style.width = `${Math.round(state.noise * 100)}%`;
+  detectionBar.style.width = `${Math.round(state.detection * 100)}%`;
+  dangerVignette.style.opacity = String(state.detection * 0.95);
+  sneakVignette.style.opacity = state.sneaking ? '0.65' : '0';
+
+  if (state.sneaking) {
+    hudMode.classList.add('sneaking');
+    hudModeText.textContent = 'SNEAKY MODE (tichá chôdza)';
+  } else {
+    hudMode.classList.remove('sneaking');
+    hudModeText.textContent = 'Chôdza (hlučná) — podrž SHIFT pre Sneaky mode';
+  }
+}
+
+// ====== MINIMAPA / RADAR ======
+function drawMinimap() {
+  const w = minimap.width;
+  const h = minimap.height;
+  minimapCtx.clearRect(0, 0, w, h);
+  if (!currentLevel) return;
+
+  const rows = currentLevel.grid.length;
+  const cols = currentLevel.grid[0].length;
+  const scale = Math.min((w - 16) / (cols * TILE), (h - 16) / (rows * TILE));
+  const offX = (w - cols * TILE * scale) / 2;
+  const offZ = (h - rows * TILE * scale) / 2;
+
+  const tx = (x) => offX + x * scale;
+  const tz = (z) => offZ + z * scale;
+
+  // Dlaždice
+  for (let gz = 0; gz < rows; gz++) {
+    for (let gx = 0; gx < cols; gx++) {
+      const ch = currentLevel.grid[gz][gx];
+      const rx = tx(gx * TILE);
+      const rz = tz(gz * TILE);
+      const rs = TILE * scale;
+      if (ch === '#') {
+        minimapCtx.fillStyle = '#475569';
+        minimapCtx.fillRect(rx, rz, rs, rs);
+      } else if (ch === 'D') {
+        minimapCtx.fillStyle = state.giftsCollected >= state.giftsTotal ? '#22c55e' : '#ef4444';
+        minimapCtx.fillRect(rx, rz, rs, rs);
+      } else {
+        minimapCtx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+        minimapCtx.fillRect(rx, rz, rs, rs);
+        if (ch === 'T') {
+          minimapCtx.fillStyle = '#15803d';
+          minimapCtx.beginPath();
+          minimapCtx.arc(rx + rs / 2, rz + rs / 2, rs * 0.3, 0, Math.PI * 2);
+          minimapCtx.fill();
+        } else if (ch === 'B') {
+          minimapCtx.fillStyle = '#8d6e63';
+          minimapCtx.fillRect(rx + rs * 0.25, rz + rs * 0.25, rs * 0.5, rs * 0.5);
+        }
+      }
+    }
+  }
+
+  // Darčeky
+  minimapCtx.fillStyle = '#fbbf24';
+  for (const gift of gifts) {
+    if (gift.collected) continue;
+    minimapCtx.beginPath();
+    minimapCtx.arc(tx(gift.x), tz(gift.z), 3.4, 0, Math.PI * 2);
+    minimapCtx.fill();
+  }
+
+  // Strážcovia a zorné kužele
+  for (const g of guards) {
+    const gx = tx(g.x);
+    const gz = tz(g.z);
+    const centerAng = Math.atan2(Math.cos(g.angle), Math.sin(g.angle));
+    minimapCtx.fillStyle = g.alerted ? 'rgba(239,68,68,0.38)' : 'rgba(250,204,21,0.22)';
+    minimapCtx.beginPath();
+    minimapCtx.moveTo(gx, gz);
+    minimapCtx.arc(gx, gz, g.viewDist * scale, centerAng - g.viewAngle, centerAng + g.viewAngle);
+    minimapCtx.closePath();
+    minimapCtx.fill();
+
+    minimapCtx.fillStyle = '#ef4444';
+    minimapCtx.beginPath();
+    minimapCtx.arc(gx, gz, 3.8, 0, Math.PI * 2);
+    minimapCtx.fill();
+  }
+
+  // Hráč (Grinch - zelená šípka)
+  const px = tx(playerPos.x);
+  const pz = tz(playerPos.z);
+  minimapCtx.save();
+  minimapCtx.translate(px, pz);
+  minimapCtx.rotate(-state.yaw);
+  minimapCtx.fillStyle = '#4ade80';
+  minimapCtx.beginPath();
+  minimapCtx.moveTo(0, -6);
+  minimapCtx.lineTo(4.5, 5);
+  minimapCtx.lineTo(-4.5, 5);
+  minimapCtx.closePath();
+  minimapCtx.fill();
+  minimapCtx.restore();
+}
+
+// Štart aplikácie
+initThree();
+renderMap();
+requestAnimationFrame(animate);
