@@ -3,16 +3,27 @@ import * as THREE from 'three';
 // 3D interaktívna mapa dedinky (pohľad zhora mierne nabok) s domami, stromami, parkom a obchodným centrom!
 
 const WORLD_POSITIONS = [
-  { x: -18, z: 12 },  // 1 Chata
-  { x: -9, z: 11 },   // 2 Chata
-  { x: -1, z: 12 },   // 3 Tehlový dom
-  { x: 8, z: 10 },    // 4 Vila
-  { x: 17, z: 11 },   // 5 Tehlový dom
-  { x: 16, z: 0 },    // 6 Chata
-  { x: 6, z: -4 },    // 7 Tehlový dom
-  { x: -4, z: -3 },   // 8 Chata
-  { x: -15, z: -1 },  // 9 Vila
-  { x: -1, z: -15 },  // 10 OBCHODNÉ CENTRUM
+  { x: -18, z: 12 },   // 1 Chata
+  { x: -9, z: 11 },    // 2 Chata
+  { x: -1, z: 12 },    // 3 Tehlový dom
+  { x: 8, z: 10 },     // 4 Vila
+  { x: 17, z: 11 },    // 5 Tehlový dom
+  { x: 16, z: 0 },     // 6 Chata
+  { x: 6, z: -4 },     // 7 Tehlový dom
+  { x: -4, z: -3 },    // 8 Chata
+  { x: -15, z: -1 },   // 9 Vila
+  { x: -1, z: -15 },   // 10 OBCHODNÉ CENTRUM
+  // Cesta „Levels“ za rázcestím: Levely 11–20!
+  { x: 18, z: -76 },   // 11 Chata
+  { x: 8, z: -85 },    // 12 Dom
+  { x: -4, z: -90 },   // 13 Vila
+  { x: 14, z: -99 },   // 14 Chata
+  { x: 4, z: -108 },   // 15 Dom
+  { x: -9, z: -112 },  // 16 Vila
+  { x: 13, z: -120 },  // 17 Chata
+  { x: 1, z: -128 },   // 18 Dom
+  { x: -11, z: -134 }, // 19 Vila
+  { x: 0, z: -151 },   // 20 LETISKO!
 ];
 
 function std(color, roughness = 0.78, metalness = 0.0) {
@@ -200,6 +211,60 @@ function make3DBuilding(style, unlocked) {
     );
     signTrim.position.set(0, 9.45, 3.6);
     g.add(signBoard, signTrim);
+  } else if (style === 'airport') {
+    // 3D LETISKO (Level 20!) — terminál, riadiaca veža a pristávacia dráha!
+    const terminal = new THREE.Mesh(new THREE.BoxGeometry(19.5, 5.4, 8.8), std(0xf1f5f9, 0.35));
+    terminal.position.y = 2.7;
+    terminal.castShadow = true;
+    terminal.receiveShadow = true;
+    g.add(terminal);
+
+    // Zaoblená/vyvýšená strecha terminálu
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(20.4, 0.65, 9.6), std(0x0c4a6e, 0.4));
+    roof.position.y = 5.6;
+    g.add(roof);
+
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(20.5, 0.3, 9.7),
+      new THREE.MeshBasicMaterial({ color: unlocked ? 0x38bdf8 : 0x475569 })
+    );
+    stripe.position.y = 5.15;
+    g.add(stripe);
+
+    // Presklená hala spredu
+    [-6.2, 0, 6.2].forEach((wx) => {
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(5.1, 3.2, 0.16), winMat);
+      glass.position.set(wx, 2.2, 4.44);
+      g.add(glass);
+    });
+
+    // Riadiaca veža (Air Traffic Control Tower!)
+    const towerBase = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 10.5, 10), std(0xe2e8f0, 0.4));
+    towerBase.position.set(8.2, 5.25, -2.5);
+    towerBase.castShadow = true;
+    const towerCabin = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.1, 1.4, 2.1, 10),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: unlocked ? 0.55 : 0.08 })
+    );
+    towerCabin.position.set(8.2, 11.2, -2.5);
+    const towerRoof = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.25, 0.35, 10), std(0x0f172a, 0.4));
+    towerRoof.position.set(8.2, 12.4, -2.5);
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    );
+    beacon.position.set(8.2, 12.9, -2.5);
+    g.add(towerBase, towerCabin, towerRoof, beacon);
+
+    // Pristávacia dráha so svetielkami za terminálom
+    const runway = new THREE.Mesh(new THREE.BoxGeometry(28, 0.08, 4.2), std(0x0f172a, 0.9));
+    runway.position.set(0, 0.06, -7.2);
+    g.add(runway);
+    for (let rx = -11; rx <= 11; rx += 4.4) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 0.25), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+      dash.position.set(rx, 0.08, -7.2);
+      g.add(dash);
+    }
   } else {
     // 3D tehlový rodinný dom
     const walls = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.0, 3.6), std(0xa84232, 0.85));
@@ -263,10 +328,10 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
   sun.shadow.camera.bottom = -32;
   scene.add(sun);
 
-  // Zasnežený zelený základ dedinky (väčší, aby cesta mohla pokračovať hore až k rozdvojeniu!)
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 190), std(0x166534, 0.92));
+  // Zasnežený zelený základ dedinky (celá mapa až po letisko 20!)
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 270), std(0x166534, 0.92));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.z = -36;
+  ground.position.z = -78;
   ground.receiveShadow = true;
   scene.add(ground);
 
@@ -350,11 +415,10 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
 
   const rightBranchCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(6, 0.05, -58),
-    new THREE.Vector3(13, 0.05, -63),
-    new THREE.Vector3(21, 0.05, -70),
-    new THREE.Vector3(26, 0.05, -79),
+    new THREE.Vector3(14, 0.05, -65),
+    ...WORLD_POSITIONS.slice(10).map((p) => new THREE.Vector3(p.x, 0.05, p.z + 2.2)),
   ]);
-  const rightBranchGeo = new THREE.TubeGeometry(rightBranchCurve, 40, 1.25, 6, false);
+  const rightBranchGeo = new THREE.TubeGeometry(rightBranchCurve, 120, 1.25, 6, false);
   rightBranchGeo.scale(1, 0.05, 1);
   const rightBranch = new THREE.Mesh(rightBranchGeo, std(0x1e3a8a, 0.85));
   rightBranch.position.y = 0.04;
@@ -371,10 +435,12 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
   rightArm.rotation.y = -0.18;
   scene.add(signPost, leftArm, rightArm);
 
-  // Extra stromy okolo rozdvojenia
+  // Stromy pozdĺž hornej cesty k letisku (Levely 11–20)
   [
     [-22, -72, 1.25], [-14, -78, 1.15], [-6, -72, 1.05],
     [14, -75, 1.15], [22, -79, 1.25], [30, -72, 1.2],
+    [-18, -94, 1.25], [24, -95, 1.2], [-20, -110, 1.3], [22, -115, 1.15],
+    [-18, -128, 1.2], [20, -134, 1.25], [-20, -148, 1.3], [20, -148, 1.3],
   ].forEach(([tx, tz, ts]) => {
     const t = makePineTree(ts);
     t.position.set(tx, 0, tz);
@@ -405,13 +471,13 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     scene.add(t);
   });
 
-  // Padajúci 3D sneh nad celou dedinkou aj hornou cestou
-  const snowCount = 320;
+  // Padajúci 3D sneh nad celou dedinkou aj cestou k letisku
+  const snowCount = 420;
   const sPos = new Float32Array(snowCount * 3);
   for (let i = 0; i < snowCount; i++) {
-    sPos[i * 3] = (Math.random() - 0.5) * 68;
+    sPos[i * 3] = (Math.random() - 0.5) * 72;
     sPos[i * 3 + 1] = Math.random() * 24;
-    sPos[i * 3 + 2] = Math.random() * -86 + 22;
+    sPos[i * 3 + 2] = Math.random() * -190 + 24;
   }
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
@@ -466,7 +532,7 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
       else label.classList.add('unlocked');
       if (style === 'mall') label.classList.add('mall');
 
-      const typeLabel = style === 'mall' ? 'Obchodné centrum' : style === 'wood' ? 'Chata' : style === 'villa' ? 'Vila' : 'Dom';
+      const typeLabel = style === 'airport' ? 'Letisko' : style === 'mall' ? 'Obchodné centrum' : style === 'wood' ? 'Chata' : style === 'villa' ? 'Vila' : 'Dom';
       const starText = stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : unlocked ? '☆☆☆' : '🔒';
       label.innerHTML = `
         <strong>${typeLabel} ${level.id}</strong>
@@ -476,7 +542,7 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
         if (unlocked) onSelectLevel(idx);
       });
       labelsLayer.appendChild(label);
-      labelEls.push({ el: label, pos: new THREE.Vector3(pos.x, style === 'mall' ? 10.2 : 4.9, pos.z) });
+      labelEls.push({ el: label, pos: new THREE.Vector3(pos.x, style === 'airport' ? 13.5 : style === 'mall' ? 10.2 : 4.9, pos.z) });
     });
   }
 
@@ -524,7 +590,7 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
   let lastPanY = 0;
 
   function clampScroll(val) {
-    return Math.max(-64, Math.min(4, val));
+    return Math.max(-150, Math.min(4, val));
   }
 
   renderer.domElement.addEventListener('wheel', (e) => {

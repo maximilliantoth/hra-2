@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=31';
-import { sound } from './sound.js?v=31';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=31';
-import { createFurnitureByIndex, createFurnitureByKind, createMallShelf, createCheckoutCounter, createMallDisplay } from './furniture.js?v=31';
-import { createCharacter } from './characters.js?v=31';
-import { createVillageMap3D } from './map3d.js?v=31';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=32';
+import { sound } from './sound.js?v=32';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=32';
+import { createFurnitureByIndex, createFurnitureByKind, createMallShelf, createCheckoutCounter, createMallDisplay } from './furniture.js?v=32';
+import { createCharacter } from './characters.js?v=32';
+import { createVillageMap3D } from './map3d.js?v=32';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -55,7 +55,7 @@ function loadProgress() {
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
-        unlocked: Math.max(1, Math.min(10, parsed.unlocked || 1)),
+        unlocked: Math.max(1, Math.min(LEVELS.length, parsed.unlocked || 1)),
         stars: parsed.stars || {},
       };
     }
@@ -587,8 +587,8 @@ function buildLevel(level) {
         hideSpots.push({ x, z, kind: 'tree', label: 'pod stromček', inside: 'pod stromčekom', eyeY: 0.82, radius: 3.9 });
         addSolidBox(x, z, 0.9, 0.9, true);
       } else if (ch === 'B' || ch === 'S' || ch === 'K' || ch === 'E' || ch === 'W' || ch === 'P') {
-        // V obchodnom centre (mall) namiesto bytového nábytku dáme regály, pokladnice a pulty!
-        if (houseStyle === 'mall') {
+        // V obchodnom centre (mall) a na letisku (airport) použijeme regály, pokladnice a pulty!
+        if (houseStyle === 'mall' || houseStyle === 'airport') {
           let mallMesh;
           let hideKind = null;
           if (ch === 'W') {

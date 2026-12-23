@@ -105,6 +105,31 @@ export function createWallTexture(style) {
     return toTexture(canvas, 1, 1);
   }
 
+  if (style === 'airport') {
+    // Letiskový terminál — moderné bielo-oceľové panely a modrý pruh „DEPARTURES“
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, 256, 256);
+
+    ctx.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= 256; i += 64) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, 256);
+      ctx.stroke();
+    }
+
+    // Tmavomodrý letiskový pruh s tyrkysovým svetlom
+    ctx.fillStyle = '#0c4a6e';
+    ctx.fillRect(0, 22, 256, 30);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(0, 52, 256, 7);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(0, 222, 256, 12);
+
+    return toTexture(canvas, 1, 1);
+  }
+
   // 'villa' — luxusná biela stena so zlatým jemným lemom
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(0, 0, 256, 256);
