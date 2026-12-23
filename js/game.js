@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=15';
-import { sound } from './sound.js?v=15';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=15';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=15';
-import { createCharacter } from './characters.js?v=15';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=16';
+import { sound } from './sound.js?v=16';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=16';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=16';
+import { createCharacter } from './characters.js?v=16';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -172,6 +172,8 @@ let trees = [];
 let guards = [];
 let exitDoor = null;
 let playerPos = new THREE.Vector3();
+let playerLight = null;
+let playerLightTarget = null;
 let snowPoints = null;
 
 function initThree() {
@@ -237,20 +239,30 @@ function buildLevel(level) {
   const worldW = cols * TILE;
   const worldH = rows * TILE;
 
-  // Svetlá (zimná atmosféra + teplé svetlo vnútri domu)
-  const ambient = new THREE.AmbientLight(0xdbeafe, 0.58);
+  // Svetlá: tmavšia nočná atmosféra + skutočné 3D tiene za rohmi stien!
+  const ambient = new THREE.AmbientLight(0x94a3b8, 0.2);
   levelGroup.add(ambient);
 
-  const moonLight = new THREE.DirectionalLight(0xc7d2fe, 0.65);
+  const moonLight = new THREE.DirectionalLight(0xc7d2fe, 0.26);
   moonLight.position.set(worldW * 0.4, 18, worldH + 10);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.width = 1024;
   moonLight.shadow.mapSize.height = 1024;
   levelGroup.add(moonLight);
 
-  const warmLight = new THREE.PointLight(0xffd27d, 1.55, worldW * 2.4);
+  const warmLight = new THREE.PointLight(0xffd27d, 0.55, worldW * 1.8);
   warmLight.position.set(worldW / 2, 5.6, worldH / 2);
   levelGroup.add(warmLight);
+
+  // Hráčova baterka so skutočným 3D tieňom (za rohmi stien je tma!)
+  playerLight = new THREE.SpotLight(0xfffbeb, 3.8, 34, Math.PI * 0.34, 0.45, 1.1);
+  playerLight.castShadow = true;
+  playerLight.shadow.mapSize.width = 1024;
+  playerLight.shadow.mapSize.height = 1024;
+  playerLight.shadow.bias = -0.0005;
+  playerLightTarget = new THREE.Object3D();
+  levelGroup.add(playerLight, playerLightTarget);
+  playerLight.target = playerLightTarget;
 
   // Sneh okolo domu
   const snowGeo = new THREE.PlaneGeometry(worldW + 40, worldH + 40);
@@ -988,6 +1000,19 @@ function updatePlayer(dt) {
   camera.position.copy(playerPos);
   camera.rotation.y = state.yaw;
   camera.rotation.x = state.pitch;
+
+  // Aktualizuj hráčovu baterku v smere pohľadu (vrhá skutočné 3D tiene za rohy stien)
+  if (playerLight && playerLightTarget) {
+    playerLight.position.set(playerPos.x, playerPos.y - 0.1, playerPos.z);
+    const dirX = -Math.sin(state.yaw) * Math.cos(state.pitch);
+    const dirY = Math.sin(state.pitch);
+    const dirZ = -Math.cos(state.yaw) * Math.cos(state.pitch);
+    playerLightTarget.position.set(
+      playerPos.x + dirX * 10,
+      playerPos.y + dirY * 10,
+      playerPos.z + dirZ * 10
+    );
+  }
 }
 
 function updateGifts(dt, now, visualOnly = false) {
