@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=14';
-import { sound } from './sound.js?v=14';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=14';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=14';
-import { createCharacter } from './characters.js?v=14';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=15';
+import { sound } from './sound.js?v=15';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=15';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=15';
+import { createCharacter } from './characters.js?v=15';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -366,7 +366,7 @@ function buildLevel(level) {
         crown.position.set(x, 6.08, z);
         levelGroup.add(crown);
 
-        addSolidBox(x, z, TILE / 2, TILE / 2, true);
+        addSolidBox(x, z, TILE / 2, TILE / 2, true, true);
 
         // Okná s výhľadom na vonkajších stenách (smerom do miestnosti)
         if ((gx + gz) % 2 === 1) {
@@ -537,13 +537,14 @@ function buildLevel(level) {
   updateHud();
 }
 
-function addSolidBox(cx, cz, halfW, halfD, blocksSight) {
+function addSolidBox(cx, cz, halfW, halfD, blocksSight, isWall = false) {
   solidBoxes.push({
     minX: cx - halfW,
     maxX: cx + halfW,
     minZ: cz - halfD,
     maxZ: cz + halfD,
     blocksSight,
+    isWall,
   });
 }
 
@@ -701,7 +702,7 @@ function resolveCircleCollisions(x, z, radius) {
   return { x: nx, z: nz };
 }
 
-function hasLineOfSight(x1, z1, x2, z2) {
+function hasLineOfSight(x1, z1, x2, z2, wallsOnly = false) {
   const dx = x2 - x1;
   const dz = z2 - z1;
   const dist = Math.hypot(dx, dz);
@@ -712,12 +713,31 @@ function hasLineOfSight(x1, z1, x2, z2) {
     const pz = z1 + dz * t;
     for (const box of solidBoxes) {
       if (!box.blocksSight) continue;
+      if (wallsOnly && !box.isWall) continue;
       if (px >= box.minX && px <= box.maxX && pz >= box.minZ && pz <= box.maxZ) {
         return false;
       }
     }
   }
   return true;
+}
+
+// Výpočet viditeľnosti z pohľadu hráča pre tieň za rohmi stien (raycasting)
+function castWallRay(ox, oz, angle, maxDist = 45) {
+  const step = 0.45;
+  const dx = Math.cos(angle);
+  const dz = Math.sin(angle);
+  for (let d = 0.5; d <= maxDist; d += step) {
+    const px = ox + dx * d;
+    const pz = oz + dz * d;
+    for (const box of solidBoxes) {
+      if (!box.isWall) continue;
+      if (px >= box.minX && px <= box.maxX && pz >= box.minZ && pz <= box.maxZ) {
+        return { x: px, z: pz };
+      }
+    }
+  }
+  return { x: ox + dx * maxDist, z: oz + dz * maxDist };
 }
 
 // ====== VSTUPY (Klávesnica + Myš) ======
@@ -1046,6 +1066,11 @@ function updateGuards(dt) {
     g.group.position.set(g.x, 0, g.z);
     g.group.rotation.y = g.angle;
 
+    // Tieň za rohmi stien: ak je medzi hráčom a človekom stena, nevidno ho!
+    const visibleToPlayer = hasLineOfSight(playerPos.x, playerPos.z, g.x, g.z, true);
+    g.visibleToPlayer = visibleToPlayer;
+    g.group.visible = visibleToPlayer;
+
     // Plynulá animácia chôdze (hojdanie rúk a nôh)
     if (g.parts) {
       g.walkPhase += dt * (g.alerted ? 9.0 : 5.5);
@@ -1244,8 +1269,9 @@ function drawMinimap() {
     minimapCtx.fill();
   }
 
-  // Strážcovia a zorné kužele
+  // Strážcovia a zorné kužele (zobraziť len ak nie sú schovaní v tieni za stenou!)
   for (const g of guards) {
+    if (!g.visibleToPlayer) continue;
     const gx = tx(g.x);
     const gz = tz(g.z);
     const centerAng = Math.atan2(Math.cos(g.angle), Math.sin(g.angle));
@@ -1262,9 +1288,25 @@ function drawMinimap() {
     minimapCtx.fill();
   }
 
-  // Hráč (Grinch - zelená šípka)
+  // Tieň za rohmi stien (fog of war) na minimape
   const px = tx(playerPos.x);
   const pz = tz(playerPos.z);
+  const rays = 64;
+  minimapCtx.save();
+  minimapCtx.beginPath();
+  minimapCtx.rect(0, 0, w, h);
+  for (let i = 0; i < rays; i++) {
+    const ang = (i / rays) * Math.PI * 2;
+    const hit = castWallRay(playerPos.x, playerPos.z, ang);
+    if (i === 0) minimapCtx.moveTo(tx(hit.x), tz(hit.z));
+    else minimapCtx.lineTo(tx(hit.x), tz(hit.z));
+  }
+  minimapCtx.closePath();
+  minimapCtx.fillStyle = 'rgba(3, 12, 7, 0.72)';
+  minimapCtx.fill('evenodd');
+  minimapCtx.restore();
+
+  // Hráč (Grinch - zelená šípka)
   minimapCtx.save();
   minimapCtx.translate(px, pz);
   minimapCtx.rotate(-state.yaw);
