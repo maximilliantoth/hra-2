@@ -1,7 +1,24 @@
 import * as THREE from 'three';
 
-// Detailné 3D postavy obyvateľov domu: muž (man), žena (woman) a babka (grandma).
-// Každá postava vracia { group, parts } aby sme vedeli hýbať rukami a nohami pri chôdzi!
+// Detailné 3D postavy obyvateľov domu: muž (man), žena (woman), babka (grandma) a security strážca.
+// Každá postava má nahraný obrázok ako hlavu (assets/head.png)!
+
+const textureLoader = new THREE.TextureLoader();
+const headTex = textureLoader.load('assets/head.png?v=24');
+headTex.colorSpace = THREE.SRGBColorSpace;
+
+function makeMemeHead(yPos) {
+  const faceMat = new THREE.MeshStandardMaterial({ map: headTex, roughness: 0.55 });
+  const sideMat = new THREE.MeshStandardMaterial({ map: headTex, roughness: 0.65 });
+  const topMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.85 });
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.68, 0.56),
+    [sideMat, sideMat, topMat, topMat, faceMat, faceMat]
+  );
+  head.position.y = yPos;
+  head.castShadow = true;
+  return head;
+}
 
 function std(color, roughness = 0.72, metalness = 0.0) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -166,25 +183,8 @@ export function createCharacter(type = 'man') {
     leftArm.add(watch);
     group.add(leftArm, rightArm);
 
-    // Hlava + vlasy + fúzy
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16), skinMat);
-    head.position.y = 1.74;
-    head.castShadow = true;
-    group.add(head);
-
-    const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.295, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.54),
-      std(0x4a3121, 0.88)
-    );
-    hair.position.y = 1.76;
-    group.add(hair);
-
-    // Ofina
-    const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.14), std(0x4a3121, 0.88));
-    bangs.position.set(0, 1.92, 0.21);
-    group.add(bangs);
-
-    addFacialFeatures(group, skinMat, 1.77, { eyebrowsColor: 0x3b2618, mustache: true });
+    // Hlava (nahraný obrázok)
+    group.add(makeMemeHead(1.78));
   } else if (type === 'woman') {
     const dressMat = std(0x9333ea, 0.65);
     const scarfMat = std(0xf43f5e, 0.82);
@@ -228,26 +228,11 @@ export function createCharacter(type = 'man') {
     rightArm.add(purse);
     group.add(leftArm, rightArm);
 
-    // Hlava + dlhé vlnité vlasy + náušnice
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.265, 16, 16), skinMat);
-    head.position.y = 1.7;
-    head.castShadow = true;
-    group.add(head);
-
-    const hairTop = new THREE.Mesh(
-      new THREE.SphereGeometry(0.285, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6),
-      hairMat
-    );
-    hairTop.position.y = 1.72;
-    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.66, 0.16), hairMat);
-    hairBack.position.set(0, 1.46, -0.18);
-    const hairL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.18), hairMat);
-    hairL.position.set(-0.24, 1.54, 0.02);
-    const hairR = hairL.clone();
-    hairR.position.x = 0.24;
-    group.add(hairTop, hairBack, hairL, hairR);
-
-    addFacialFeatures(group, skinMat, 1.73, { eyebrowsColor: 0x78350f, rosy: true, earrings: true });
+    // Hlava (nahraný obrázok) + dlhé vlasy zozadu
+    group.add(makeMemeHead(1.75));
+    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.66, 0.16), hairMat);
+    hairBack.position.set(0, 1.5, -0.32);
+    group.add(hairBack);
   } else if (type === 'grandma') {
     // BABKA (grandma): sveter, biela zástera s vreckom, sivý drdol, okuliare, perly a palička!
     const cardiMat = std(0x0f766e, 0.85);
@@ -297,26 +282,14 @@ export function createCharacter(type = 'man') {
     rightArm.add(caneShaft, caneHandle);
     group.add(leftArm, rightArm);
 
-    // Hlava + sivé vlasy + drdol + okuliare
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.265, 16, 16), skinMat);
-    head.position.y = 1.56;
-    head.castShadow = true;
-    group.add(head);
-
-    const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.285, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
-      grayHairMat
-    );
-    hair.position.y = 1.58;
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 12), grayHairMat);
-    bun.position.set(0, 1.8, -0.2);
-    // Zlatá sponka do drdolu
-    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 6), std(0xfbbf24, 0.25, 0.85));
+    // Hlava (nahraný obrázok) + sivý drdol zozadu
+    group.add(makeMemeHead(1.64));
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), grayHairMat);
+    bun.position.set(0, 1.9, -0.32);
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.34, 6), std(0xfbbf24, 0.25, 0.85));
     pin.rotation.z = 0.75;
-    pin.position.set(0, 1.82, -0.22);
-    group.add(hair, bun, pin);
-
-    addFacialFeatures(group, skinMat, 1.59, { eyebrowsColor: 0x9ca3af, rosy: true, glasses: true });
+    pin.position.set(0, 1.92, -0.34);
+    group.add(bun, pin);
   } else if (type === 'security') {
     // SECURITY STRÁŽCA (obchodné centrum): tmavomodrá uniforma, odznak, opasok, šiltovka a baterka!
     const uniMat = std(0x0f172a, 0.7);
@@ -359,21 +332,16 @@ export function createCharacter(type = 'man') {
     rightArm.add(flashlight, lens);
     group.add(leftArm, rightArm);
 
-    // Hlava + strážna šiltovka
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16), skinMat);
-    head.position.y = 1.74;
-    head.castShadow = true;
-    group.add(head);
+    // Hlava (nahraný obrázok) + strážna šiltovka
+    group.add(makeMemeHead(1.78));
 
-    const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.27, 0.16, 14), uniMat);
-    capTop.position.y = 1.98;
-    const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.035, 0.22), std(0x020617, 0.5));
-    capBrim.position.set(0, 1.91, 0.24);
-    const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.04), goldMat);
-    emblem.position.set(0, 1.99, 0.27);
+    const capTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.62), uniMat);
+    capTop.position.y = 2.18;
+    const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.04, 0.28), std(0x020617, 0.5));
+    capBrim.position.set(0, 2.11, 0.36);
+    const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.04), goldMat);
+    emblem.position.set(0, 2.18, 0.32);
     group.add(capTop, capBrim, emblem);
-
-    addFacialFeatures(group, skinMat, 1.77, { eyebrowsColor: 0x1e293b });
   }
 
   return {
