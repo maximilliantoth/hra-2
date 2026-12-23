@@ -32,26 +32,179 @@ function std(color, roughness = 0.78, metalness = 0.0) {
 
 function makePineTree(scale = 1) {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.9, 6), std(0x4a2f1b, 0.9));
-  trunk.position.y = 0.45;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.0, 10), std(0x4a2f1b, 0.92));
+  trunk.position.y = 0.5;
+  trunk.castShadow = true;
   g.add(trunk);
 
-  const green1 = std(0x14532d, 0.85);
-  const green2 = std(0x166534, 0.85);
-  const snow = std(0xf8fafc, 0.92);
+  const green1 = std(0x14532d, 0.84);
+  const green2 = std(0x166534, 0.82);
+  const green3 = std(0x15803d, 0.8);
+  const snow = std(0xf8fafc, 0.9);
 
-  const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.8, 7), green1);
-  c1.position.y = 1.5;
+  // Hladšie 3-poschodové vrstvy ihličia + zasnežené špičky
+  const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.22, 1.55, 14), green1);
+  c1.position.y = 1.45;
   c1.castShadow = true;
-  const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.88, 1.5, 7), green2);
-  c2.position.y = 2.45;
-  c2.castShadow = true;
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.85, 7), snow);
-  cap.position.y = 3.2;
+  const s1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.55, 14), snow);
+  s1.position.y = 2.02;
 
-  g.add(c1, c2, cap);
+  const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.96, 1.4, 14), green2);
+  c2.position.y = 2.38;
+  c2.castShadow = true;
+  const s2 = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.48, 14), snow);
+  s2.position.y = 2.9;
+
+  const c3 = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.25, 14), green3);
+  c3.position.y = 3.22;
+  c3.castShadow = true;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.65, 14), snow);
+  cap.position.y = 3.62;
+
+  g.add(c1, s1, c2, s2, c3, cap);
   g.scale.setScalar(scale);
   return g;
+}
+
+function makeBush(color = 0x166534, radius = 0.45) {
+  const g = new THREE.Group();
+  const main = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 10), std(color, 0.85));
+  main.scale.set(1.15, 0.82, 1.05);
+  main.position.y = radius * 0.65;
+  main.castShadow = true;
+  const snow = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.72, 10, 8), std(0xf8fafc, 0.92));
+  snow.scale.set(1.1, 0.38, 1.0);
+  snow.position.y = radius * 1.15;
+  g.add(main, snow);
+  return g;
+}
+
+function makeSnowman() {
+  const g = new THREE.Group();
+  const snow = std(0xf8fafc, 0.85);
+  const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), snow);
+  b1.position.y = 0.34;
+  const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), snow);
+  b2.position.y = 0.82;
+  const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), snow);
+  b3.position.y = 1.18;
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 8, 14), std(0xef4444, 0.8));
+  scarf.rotation.x = Math.PI / 2;
+  scarf.position.y = 1.02;
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 8), std(0xf97316, 0.7));
+  nose.rotation.x = Math.PI / 2;
+  nose.position.set(0, 1.18, 0.22);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.22, 10), std(0x1e293b, 0.8));
+  hat.position.y = 1.42;
+  g.add(b1, b2, b3, scarf, nose, hat);
+  return g;
+}
+
+function makeSmokeStack(x, y, z) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.65, roughness: 1 });
+  [[0, 0, 0, 0.28], [0.16, 0.45, -0.05, 0.34], [0.35, 0.92, -0.1, 0.4]].forEach(([ox, oy, oz, r]) => {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat);
+    p.position.set(x + ox, y + oy, z + oz);
+    g.add(p);
+  });
+  return g;
+}
+
+function makeFramedWindow(w, h, winMat, frameMat) {
+  const wg = new THREE.Group();
+  const pane = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), winMat);
+  wg.add(pane);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, 0.1, 0.14), frameMat);
+  top.position.y = h / 2 + 0.02;
+  const bot = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.12, 0.2), frameMat);
+  bot.position.set(0, -h / 2 - 0.02, 0.04);
+  const left = new THREE.Mesh(new THREE.BoxGeometry(0.1, h + 0.1, 0.14), frameMat);
+  left.position.x = -w / 2 - 0.04;
+  const right = left.clone();
+  right.position.x = w / 2 + 0.04;
+  const midV = new THREE.Mesh(new THREE.BoxGeometry(0.06, h, 0.12), frameMat);
+  const midH = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.12), frameMat);
+  wg.add(top, bot, left, right, midV, midH);
+  return wg;
+}
+
+function makeGabledRoof(width, depth, height, roofMat, snowMat) {
+  const rg = new THREE.Group();
+  const slopeLen = Math.hypot(width / 2 + 0.55, height);
+  const angle = Math.atan2(height, width / 2 + 0.55);
+
+  [-1, 1].forEach((side) => {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.22, depth + 0.9), roofMat);
+    panel.position.set(side * (width / 4 + 0.15), height / 2, 0);
+    panel.rotation.z = -side * angle;
+    panel.castShadow = true;
+    rg.add(panel);
+
+    // Vrstva snehu na streche
+    const snowLayer = new THREE.Mesh(new THREE.BoxGeometry(slopeLen * 0.96, 0.14, depth + 0.72), snowMat);
+    snowLayer.position.set(side * (width / 4 + 0.15), height / 2 + 0.15, 0);
+    snowLayer.rotation.z = -side * angle;
+    rg.add(snowLayer);
+  });
+
+  // Hrebeň strechy
+  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, depth + 0.94, 8), snowMat);
+  ridge.rotation.x = Math.PI / 2;
+  ridge.position.y = height + 0.06;
+  rg.add(ridge);
+
+  return rg;
+}
+
+function makeGardenYard(w, d, fenceColor, style = 'brick') {
+  const yard = new THREE.Group();
+  // Zasnežený trávnik záhrady
+  const lawn = new THREE.Mesh(
+    new THREE.BoxGeometry(w, 0.1, d),
+    std(style === 'villa' ? 0xe2e8f0 : 0xf1f5f9, 0.94)
+  );
+  lawn.position.y = 0.05;
+  lawn.receiveShadow = true;
+  yard.add(lawn);
+
+  // Kamenný chodník od vchodových dverí k ceste
+  for (let i = 0; i < 3; i++) {
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.1, 10), std(0x64748b, 0.85));
+    stone.position.set((i % 2 === 0 ? -0.1 : 0.1), 0.11, d / 2 - 0.5 - i * 0.85);
+    yard.add(stone);
+  }
+
+  // Plot okolo záhrady (medzera spredu pre bráničku)
+  const fenceMat = std(fenceColor, style === 'villa' ? 0.35 : 0.78, style === 'villa' ? 0.65 : 0);
+  const fh = style === 'villa' ? 0.92 : 0.62;
+
+  const backRail = new THREE.Mesh(new THREE.BoxGeometry(w, fh * 0.65, 0.14), fenceMat);
+  backRail.position.set(0, fh * 0.38, -d / 2 + 0.08);
+  yard.add(backRail);
+
+  [-1, 1].forEach((side) => {
+    const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, fh * 0.65, d), fenceMat);
+    sideRail.position.set(side * (w / 2 - 0.08), fh * 0.38, 0);
+    yard.add(sideRail);
+
+    // Predná časť plotu s bráničkou v strede
+    const frontSeg = new THREE.Mesh(new THREE.BoxGeometry(w * 0.34, fh * 0.65, 0.14), fenceMat);
+    frontSeg.position.set(side * (w * 0.33), fh * 0.38, d / 2 - 0.08);
+    yard.add(frontSeg);
+
+    // Stĺpiky pri bráničke
+    const gatePost = new THREE.Mesh(new THREE.BoxGeometry(0.24, fh + 0.25, 0.24), fenceMat);
+    gatePost.position.set(side * (w * 0.15), (fh + 0.25) / 2, d / 2 - 0.08);
+    yard.add(gatePost);
+    if (style === 'villa') {
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), std(0xfbbf24, 0.2, 0.85));
+      ball.position.set(side * (w * 0.15), fh + 0.36, d / 2 - 0.08);
+      yard.add(ball);
+    }
+  });
+
+  return yard;
 }
 
 function makeStreetLamp() {
@@ -88,70 +241,148 @@ function make3DBuilding(style, unlocked) {
   const winMat = new THREE.MeshBasicMaterial({ color: unlocked ? 0xfde047 : 0x334155 });
 
   if (style === 'wood') {
-    // 3D drevená chata
-    const walls = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.4, 3.4), std(0x7c4322, 0.82));
-    walls.position.y = 1.2;
+    // DETAILNÁ 3D DREVENÁ CHATA SO ZÁHRADOU, VERANDOU, SNEHULIAKOM A STROMAMI
+    g.add(makeGardenYard(7.2, 6.2, 0x5c3a21, 'wood'));
+
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.4, 3.4), std(0x7c4322, 0.84));
+    walls.position.set(0, 1.28, -0.35);
     walls.castShadow = true;
     walls.receiveShadow = true;
     g.add(walls);
 
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.5, 2.1, 4), std(0xf8fafc, 0.9));
-    roof.rotation.y = Math.PI / 4;
-    roof.scale.set(1.08, 1, 0.88);
-    roof.position.y = 3.3;
-    roof.castShadow = true;
+    // Drevené trámy na stenách (zrubový vzhľad)
+    for (let ly = 0.45; ly <= 2.15; ly += 0.42) {
+      const log = new THREE.Mesh(new THREE.BoxGeometry(4.42, 0.14, 3.62), std(0x5c2f16, 0.88));
+      log.position.set(0, ly, -0.35);
+      g.add(log);
+    }
+
+    // Sedlová zasnežená strecha
+    const roof = makeGabledRoof(4.3, 3.6, 1.75, std(0x451a03, 0.88), std(0xf8fafc, 0.92));
+    roof.position.set(0, 2.45, -0.35);
     g.add(roof);
 
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.5, 0.55), std(0x64748b, 0.85));
-    chimney.position.set(1.2, 3.6, -0.4);
-    g.add(chimney);
+    // Kamenný komín s dymom
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.85, 0.65), std(0x64748b, 0.88));
+    chimney.position.set(1.2, 3.55, -0.8);
+    g.add(chimney, makeSmokeStack(1.2, 4.65, -0.8));
 
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.45, 0.1), std(0x451a03, 0.8));
-    door.position.set(0, 0.72, 1.72);
-    g.add(door);
-
-    [-1.2, 1.2].forEach((wx) => {
-      const w = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.78, 0.08), winMat);
-      w.position.set(wx, 1.4, 1.72);
-      g.add(w);
+    // Drevená veranda so strieškou a lampášom
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 1.15), std(0x5c3a21, 0.85));
+    deck.position.set(0, 0.18, 1.85);
+    g.add(deck);
+    [-1.1, 1.1].forEach((px) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.65, 8), std(0x451a03, 0.8));
+      post.position.set(px, 1.0, 2.25);
+      g.add(post);
     });
+    const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.16, 1.25), std(0xf8fafc, 0.9));
+    porchRoof.position.set(0, 1.85, 1.85);
+    porchRoof.rotation.x = 0.16;
+    g.add(porchRoof);
+
+    // Dvere a rámčekové okná
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.55, 0.12), std(0x3b2314, 0.8));
+    door.position.set(0, 0.88, 1.38);
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+    lantern.position.set(0.68, 1.45, 1.48);
+    g.add(door, lantern);
+
+    [-1.3, 1.3].forEach((wx) => {
+      const win = makeFramedWindow(0.86, 0.82, winMat, std(0x451a03, 0.8));
+      win.position.set(wx, 1.48, 1.38);
+      g.add(win);
+    });
+
+    // Kopa dreva vedľa chaty
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 3; c++) {
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8), std(0x6b3f22, 0.9));
+        log.rotation.x = Math.PI / 2;
+        log.position.set(2.35 + c * 0.2, 0.2 + r * 0.18, -0.35);
+        g.add(log);
+      }
+    }
+
+    // Stromčeky, kríky a snehuliak v záhrade!
+    const t1 = makePineTree(0.72);
+    t1.position.set(-2.75, 0.08, -1.6);
+    const t2 = makePineTree(0.58);
+    t2.position.set(2.75, 0.08, -1.7);
+    const sm = makeSnowman();
+    sm.position.set(-2.3, 0.08, 1.75);
+    const bush = makeBush(0x15803d, 0.36);
+    bush.position.set(2.35, 0.08, 1.65);
+    g.add(t1, t2, sm, bush);
   } else if (style === 'villa') {
-    // 3D luxusná biela vila so zlatými oknami
-    const base = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.6, 4.0), std(0xf8fafc, 0.35));
-    base.position.y = 1.3;
+    // DETAILNÁ 3D LUXUSNÁ BIELA VILA SO ZLATÝM PLOTOM, FONTÁNOU A ZÁHRADOU
+    g.add(makeGardenYard(8.4, 7.0, 0x1e293b, 'villa'));
+
+    const whiteMat = std(0xf8fafc, 0.32);
+    const goldMat = std(0xfbbf24, 0.22, 0.85);
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.6, 4.0), whiteMat);
+    base.position.set(0, 1.38, -0.4);
     base.castShadow = true;
     base.receiveShadow = true;
     g.add(base);
 
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.9, 3.0), std(0xf8fafc, 0.35));
-    upper.position.set(0, 3.55, -0.2);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(4.1, 2.0, 3.1), whiteMat);
+    upper.position.set(0, 3.65, -0.6);
     upper.castShadow = true;
     g.add(upper);
 
-    const goldMat = std(0xfbbf24, 0.25, 0.8);
-    const trim1 = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.24, 4.25), goldMat);
-    trim1.position.y = 2.62;
-    const trim2 = new THREE.Mesh(new THREE.BoxGeometry(4.05, 0.22, 3.25), goldMat);
-    trim2.position.set(0, 4.55, -0.2);
-    g.add(trim1, trim2);
+    // Zlaté rímsy a balustráda balkóna
+    const trim1 = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.24, 4.3), goldMat);
+    trim1.position.set(0, 2.68, -0.4);
+    const trim2 = new THREE.Mesh(new THREE.BoxGeometry(4.35, 0.24, 3.35), goldMat);
+    trim2.position.set(0, 4.68, -0.6);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.36, 0.1), goldMat);
+    rail.position.set(0, 2.98, 1.65);
+    g.add(trim1, trim2, rail);
 
-    // Zlaté okná
-    [-1.8, 1.8].forEach((wx) => {
-      const w = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.25, 0.1), winMat);
-      w.position.set(wx, 1.35, 2.02);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.38, 0.06), goldMat);
-      frame.position.set(wx, 1.35, 1.99);
-      g.add(frame, w);
-    });
-    [-1.0, 0, 1.0].forEach((wx) => {
-      const w = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.9, 0.1), winMat);
-      w.position.set(wx, 3.55, 1.32);
-      g.add(w);
+    // Mramorové stĺpy pri vchode
+    [-1.05, 1.05].forEach((cx) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 2.55, 12), whiteMat);
+      col.position.set(cx, 1.38, 1.82);
+      g.add(col);
     });
 
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.75, 0.12), std(0x78350f, 0.5));
-    door.position.set(0, 0.88, 2.02);
+    // Zlaté rámčekové okná
+    [-1.85, 1.85].forEach((wx) => {
+      const win = makeFramedWindow(1.12, 1.35, winMat, goldMat);
+      win.position.set(wx, 1.45, 1.63);
+      g.add(win);
+    });
+    [-1.15, 0, 1.15].forEach((wx) => {
+      const win = makeFramedWindow(0.75, 0.96, winMat, goldMat);
+      win.position.set(wx, 3.65, 0.98);
+      g.add(win);
+    });
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.85, 0.14), std(0x451a03, 0.45));
+    door.position.set(0, 1.0, 1.63);
     g.add(door);
+
+    // Luxusná záhrada: tvarované kríky, stromčeky a malé zamrznuté jazierko / fontána
+    const fountainBase = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.25, 16), std(0xcbd5e1, 0.45));
+    fountainBase.position.set(-2.65, 0.2, 2.15);
+    const fountainWater = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.7, 0.7, 0.28, 16),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.3 })
+    );
+    fountainWater.position.set(-2.65, 0.22, 2.15);
+    g.add(fountainBase, fountainWater);
+
+    const t1 = makePineTree(0.78);
+    t1.position.set(-3.3, 0.08, -1.7);
+    const t2 = makePineTree(0.78);
+    t2.position.set(3.3, 0.08, -1.7);
+    const b1 = makeBush(0x14532d, 0.42);
+    b1.position.set(2.55, 0.08, 2.15);
+    const b2 = makeBush(0x166534, 0.35);
+    b2.position.set(1.65, 0.08, 2.3);
+    g.add(t1, t2, b1, b2);
   } else if (style === 'mall') {
     // 3D OBROVSKÉ DVOJPOSCHODOVÉ OBCHODNÉ CENTRUM (Level 10!)
     const hall = new THREE.Mesh(new THREE.BoxGeometry(17.5, 7.2, 8.4), std(0xe2e8f0, 0.38));
@@ -266,33 +497,56 @@ function make3DBuilding(style, unlocked) {
       g.add(dash);
     }
   } else {
-    // 3D tehlový rodinný dom
-    const walls = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.0, 3.6), std(0xa84232, 0.85));
-    walls.position.y = 1.5;
+    // DETAILNÝ 3D TEHLOVÝ RODINNÝ DOM S BIELYM PLOTOM, ZÁHRADOU A VIKIEROM
+    g.add(makeGardenYard(7.4, 6.4, 0xf8fafc, 'brick'));
+
+    // Kamenný základ
+    const foundation = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.35, 3.8), std(0x64748b, 0.88));
+    foundation.position.set(0, 0.24, -0.35);
+    g.add(foundation);
+
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.0, 3.6), std(0xa84232, 0.86));
+    walls.position.set(0, 1.82, -0.35);
     walls.castShadow = true;
     walls.receiveShadow = true;
     g.add(walls);
 
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.2, 4), std(0xf8fafc, 0.9));
-    roof.rotation.y = Math.PI / 4;
-    roof.scale.set(1.12, 1, 0.9);
-    roof.position.y = 4.0;
-    roof.castShadow = true;
+    // Sedlová zasnežená strecha + komín s dymom
+    const roof = makeGabledRoof(4.75, 3.8, 2.0, std(0x334155, 0.82), std(0xf8fafc, 0.92));
+    roof.position.set(0, 3.3, -0.35);
     g.add(roof);
 
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.6, 0.55), std(0x7f1d1d, 0.85));
-    chimney.position.set(1.3, 4.2, -0.3);
-    g.add(chimney);
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.9, 0.62), std(0x7f1d1d, 0.88));
+    chimney.position.set(1.35, 4.45, -0.75);
+    g.add(chimney, makeSmokeStack(1.35, 5.55, -0.75));
 
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.5, 0.1), std(0x451a03, 0.8));
-    door.position.set(0, 0.75, 1.82);
-    g.add(door);
+    // Malá strieška nad vchodom + lampáš
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.16, 0.85), std(0x334155, 0.8));
+    hood.position.set(0, 2.02, 1.8);
+    hood.rotation.x = 0.2;
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.94, 1.62, 0.12), std(0x451a03, 0.78));
+    door.position.set(0, 1.05, 1.47);
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+    lantern.position.set(0.66, 1.6, 1.56);
+    g.add(hood, door, lantern);
 
-    [[-1.3, 1.15], [1.3, 1.15], [-1.3, 2.25], [1.3, 2.25]].forEach(([wx, wy]) => {
-      const w = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.65, 0.08), winMat);
-      w.position.set(wx, wy, 1.82);
-      g.add(w);
+    // Biele rámčekové okná na dvoch poschodiach
+    [[-1.35, 1.32], [1.35, 1.32], [-1.35, 2.58], [1.35, 2.58]].forEach(([wx, wy]) => {
+      const win = makeFramedWindow(0.84, 0.72, winMat, std(0xf8fafc, 0.65));
+      win.position.set(wx, wy, 1.48);
+      g.add(win);
     });
+
+    // Stromy a kríky v záhrade
+    const t1 = makePineTree(0.68);
+    t1.position.set(-2.9, 0.08, -1.65);
+    const t2 = makePineTree(0.55);
+    t2.position.set(2.9, 0.08, -1.55);
+    const b1 = makeBush(0x15803d, 0.4);
+    b1.position.set(-2.15, 0.08, 1.9);
+    const b2 = makeBush(0x166534, 0.36);
+    b2.position.set(2.15, 0.08, 1.9);
+    g.add(t1, t2, b1, b2);
   }
 
   return g;
