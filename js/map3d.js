@@ -452,7 +452,7 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
   function createSignLabel(text, className, x, y, z) {
     const el = document.createElement('div');
     el.className = `map3d-label road-sign ${className}`;
-    el.innerHTML = `<strong>${text}</strong><span>Čoskoro</span>`;
+    el.innerHTML = `<strong>${text}</strong>`;
     labelsLayer.appendChild(el);
     staticLabels.push({ el, pos: new THREE.Vector3(x, y, z) });
   }
