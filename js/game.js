@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=11';
-import { sound } from './sound.js?v=11';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=11';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=11';
-import { createCharacter } from './characters.js?v=11';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=12';
+import { sound } from './sound.js?v=12';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=12';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=12';
+import { createCharacter } from './characters.js?v=12';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -241,8 +241,8 @@ function buildLevel(level) {
   moonLight.shadow.mapSize.height = 1024;
   levelGroup.add(moonLight);
 
-  const warmLight = new THREE.PointLight(0xffd27d, 1.4, worldW * 2.2);
-  warmLight.position.set(worldW / 2, 4.2, worldH / 2);
+  const warmLight = new THREE.PointLight(0xffd27d, 1.55, worldW * 2.4);
+  warmLight.position.set(worldW / 2, 5.6, worldH / 2);
   levelGroup.add(warmLight);
 
   // Sneh okolo domu
@@ -271,7 +271,7 @@ function buildLevel(level) {
   });
   const ceiling = new THREE.Mesh(ceilingGeo, ceilingMat);
   ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.set(worldW / 2, 4.2, worldH / 2);
+  ceiling.position.set(worldW / 2, 6.2, worldH / 2);
   levelGroup.add(ceiling);
 
   // Materiály (steny podľa typu domu: drevo / tehla / biela luxusná vila)
@@ -308,31 +308,31 @@ function buildLevel(level) {
 
   function addWindow(wx, wz, rotY) {
     const winGroup = new THREE.Group();
-    const wWidth = 2.6;
-    const wHeight = 1.9;
+    const wWidth = 2.8;
+    const wHeight = 2.5;
 
     // Sklo s výhľadom (les / hory / mesto / jazero)
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(wWidth, wHeight), windowGlassMat);
     winGroup.add(pane);
 
     // Rám okna (zlatý vo vile, drevený v chate, biely v tehlovom dome)
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(wWidth + 0.28, 0.16, 0.16), frameMat);
-    topBar.position.y = wHeight / 2 + 0.06;
-    const botBar = new THREE.Mesh(new THREE.BoxGeometry(wWidth + 0.36, 0.2, 0.28), frameMat);
-    botBar.position.set(0, -wHeight / 2 - 0.06, 0.06);
-    const leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, wHeight + 0.16, 0.16), frameMat);
-    leftBar.position.x = -wWidth / 2 - 0.06;
-    const rightBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, wHeight + 0.16, 0.16), frameMat);
-    rightBar.position.x = wWidth / 2 + 0.06;
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(wWidth + 0.3, 0.18, 0.18), frameMat);
+    topBar.position.y = wHeight / 2 + 0.07;
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(wWidth + 0.38, 0.22, 0.3), frameMat);
+    botBar.position.set(0, -wHeight / 2 - 0.07, 0.06);
+    const leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, wHeight + 0.18, 0.18), frameMat);
+    leftBar.position.x = -wWidth / 2 - 0.07;
+    const rightBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, wHeight + 0.18, 0.18), frameMat);
+    rightBar.position.x = wWidth / 2 + 0.07;
 
     // Mriežka na okne
-    const midV = new THREE.Mesh(new THREE.BoxGeometry(0.08, wHeight, 0.08), frameMat);
+    const midV = new THREE.Mesh(new THREE.BoxGeometry(0.09, wHeight, 0.09), frameMat);
     midV.position.z = 0.03;
-    const midH = new THREE.Mesh(new THREE.BoxGeometry(wWidth, 0.08, 0.08), frameMat);
+    const midH = new THREE.Mesh(new THREE.BoxGeometry(wWidth, 0.09, 0.09), frameMat);
     midH.position.z = 0.03;
 
     winGroup.add(topBar, botBar, leftBar, rightBar, midV, midH);
-    winGroup.position.set(wx, 2.25, wz);
+    winGroup.position.set(wx, 2.95, wz);
     winGroup.rotation.y = rotY;
     levelGroup.add(winGroup);
   }
@@ -343,15 +343,21 @@ function buildLevel(level) {
       const { x, z } = tileToWorld(gx, gz);
 
       if (ch === '#') {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(TILE, 4.2, TILE), wallMat);
-        wall.position.set(x, 2.1, z);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(TILE, 6.2, TILE), wallMat);
+        wall.position.set(x, 3.1, z);
         wall.castShadow = true;
         wall.receiveShadow = true;
         levelGroup.add(wall);
 
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(TILE + 0.04, 0.22, TILE + 0.04), baseboardMat);
-        trim.position.set(x, 0.11, z);
+        // Spodná lišta pri podlahe
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(TILE + 0.05, 0.28, TILE + 0.05), baseboardMat);
+        trim.position.set(x, 0.14, z);
         levelGroup.add(trim);
+
+        // Horná lišta pri strope (crown molding)
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(TILE + 0.06, 0.24, TILE + 0.06), baseboardMat);
+        crown.position.set(x, 6.08, z);
+        levelGroup.add(crown);
 
         addSolidBox(x, z, TILE / 2, TILE / 2, true);
 

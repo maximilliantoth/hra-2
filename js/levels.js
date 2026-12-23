@@ -32,14 +32,14 @@ export const LEVELS = [
     targetTime: 40,
     grid: [
       '#########',
-      '#K.G.T.P#',
-      '#S..E...#',
-      '#.......#',
-      '#W..G..G#',
+      '#K.#T#.P#',
+      '#G.#.#.G#',
+      '#S.....W#',
+      '#G..E..##',
       '####D####',
     ],
     guards: [
-      { type: 'man', path: [[1, 3], [7, 3]], speed: 1.8, viewDist: 5.5, viewAngle: 0.72 },
+      { type: 'man', path: [[2, 3], [6, 3]], speed: 1.8, viewDist: 5.5, viewAngle: 0.72 },
     ],
   },
   {
