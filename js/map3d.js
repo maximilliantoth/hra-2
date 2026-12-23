@@ -698,6 +698,53 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     scene.add(lamp);
   }
 
+  // Odbočka vľavo na „Side Quests“ (nad obchodným centrom, pri z = -54)
+  const sqCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(2, 0.04, -52.0),
+    new THREE.Vector3(-6, 0.04, -55.0),
+    new THREE.Vector3(-15, 0.04, -60.0),
+    new THREE.Vector3(-24, 0.04, -64.0),
+  ]);
+  const sqCurbGeo = new THREE.TubeGeometry(sqCurve, 50, 1.65, 8, false);
+  sqCurbGeo.scale(1, 0.03, 1);
+  const sqCurb = new THREE.Mesh(sqCurbGeo, std(0xcbd5e1, 0.9));
+  sqCurb.position.y = 0.025;
+  scene.add(sqCurb);
+
+  const sqRoadGeo = new THREE.TubeGeometry(sqCurve, 50, 1.25, 8, false);
+  sqRoadGeo.scale(1, 0.04, 1);
+  const sqRoad = new THREE.Mesh(sqRoadGeo, std(0x4c1d95, 0.86));
+  sqRoad.position.y = 0.042;
+  scene.add(sqRoad);
+
+  // Lampy pozdĺž odbočky Side Quests
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 5;
+    const p = sqCurve.getPointAt(t);
+    const tan = sqCurve.getTangentAt(t).normalize();
+    const lamp = makeStreetLamp();
+    lamp.position.set(p.x - tan.z * 2.0, 0.03, p.z + tan.x * 2.0);
+    scene.add(lamp);
+  }
+
+  // 3D rázcestník ukazujúci na Side Quests
+  const sqPost = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 3.8, 8), std(0x5c3a21, 0.85));
+  sqPost.position.set(-1.5, 1.9, -53.8);
+  const sqBoard = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.72, 0.2), std(0x6d28d9, 0.55));
+  sqBoard.position.set(-3.1, 3.3, -53.8);
+  sqBoard.rotation.y = 0.25;
+  scene.add(sqPost, sqBoard);
+
+  // Štítok „Side Quests“ (bez textu „Čoskoro“)
+  const staticLabels = [];
+  function createSignLabel(text, className, x, y, z) {
+    const el = document.createElement('div');
+    el.className = `map3d-label road-sign ${className}`;
+    el.innerHTML = `<strong>${text}</strong>`;
+    labelsLayer.appendChild(el);
+    staticLabels.push({ el, pos: new THREE.Vector3(x, y, z) });
+  }
+
   // Zasnežený les pozdĺž hornej cesty
   const upperTrees = [
     [-19, -26, 1.2], [-22, -32, 1.3], [-16, -38, 1.15], [-19, -45, 1.25], [-14, -54, 1.1],
@@ -764,8 +811,11 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     buildingsGroup = new THREE.Group();
     scene.add(buildingsGroup);
     labelsLayer.innerHTML = '';
+    staticLabels.length = 0;
     clickable = [];
     labelEls = [];
+
+    createSignLabel('⬅ Side Quests', 'sign-side', -10, 3.6, -57);
 
     const progress = getProgress();
 
@@ -911,10 +961,10 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
 
     renderer.render(scene, camera);
 
-    // Premieta 3D pozície štítkov nad každú budovu na obrazovku
+    // Premieta 3D pozície štítkov nad každú budovu aj odbočku na obrazovku
     const w = container.clientWidth;
     const h = container.clientHeight;
-    labelEls.forEach(({ el, pos }) => {
+    [...labelEls, ...staticLabels].forEach(({ el, pos }) => {
       const proj = pos.clone().project(camera);
       if (proj.z > 1 || proj.z < -1) {
         el.style.display = 'none';
