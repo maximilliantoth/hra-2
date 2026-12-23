@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sound } from './sound.js?v=41';
+import { sound } from './sound.js?v=42';
 
 // SIDE QUEST: Santov dom — 3D prestrelka na 2 poschodiach so širokými schodmi!
 // Ľavé tlačidlo myši = streľba, pravé = mierenie (ADS), WASD = pohyb, Esc = pauza.
@@ -12,6 +12,23 @@ const STAIR_X_MAX = 3.0;
 const STAIR_Z_START = 4.5;  // spodok schodov (y = 0)
 const STAIR_Z_END = -4.5;   // vrch schodov (y = FLOOR_H)
 const MAX_HP = 10;
+const BEST_SCORE_KEY = 'grinch_santa_highscore_v1';
+
+function loadBestScore() {
+  try {
+    return Math.max(0, Number(localStorage.getItem(BEST_SCORE_KEY)) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function saveBestScore(val) {
+  try {
+    localStorage.setItem(BEST_SCORE_KEY, String(val));
+  } catch {
+    // ignoruj chybu ukladania
+  }
+}
 
 function std(color, roughness = 0.72, metalness = 0.0) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -340,6 +357,8 @@ export function createSantaQuest(container, onExitToMap) {
   let active = false;
   let ended = false;
   let hp = MAX_HP;
+  let score = 0;
+  let bestScore = loadBestScore();
   let yaw = 0;
   let pitch = 0;
   let aiming = false;
@@ -356,7 +375,8 @@ export function createSantaQuest(container, onExitToMap) {
   // UI prvky
   const hpEl = document.getElementById('sq-hp');
   const hpBar = document.getElementById('sq-hp-bar');
-  const elvesEl = document.getElementById('sq-elves');
+  const scoreEl = document.getElementById('sq-score');
+  const bestEl = document.getElementById('sq-best');
   const hurtFlash = document.getElementById('sq-hurt');
   const endOverlay = document.getElementById('sq-end-overlay');
   const endTitle = document.getElementById('sq-end-title');
@@ -389,6 +409,7 @@ export function createSantaQuest(container, onExitToMap) {
         z: ez,
         hp: 2,
         alive: true,
+        respawnTimer: 0,
         throwTimer: 1.5 + Math.random() * 2.5,
         phase: Math.random() * Math.PI * 2,
       });
@@ -396,14 +417,15 @@ export function createSantaQuest(container, onExitToMap) {
   }
 
   function updateHud() {
-    const aliveCount = elves.filter((e) => e.alive).length;
     if (hpEl) hpEl.textContent = `${hp} / ${MAX_HP}`;
     if (hpBar) hpBar.style.width = `${(hp / MAX_HP) * 100}%`;
-    if (elvesEl) elvesEl.textContent = `${aliveCount} / ${elves.length}`;
+    if (scoreEl) scoreEl.textContent = String(score);
+    if (bestEl) bestEl.textContent = String(bestScore);
   }
 
   function resetQuest() {
     hp = MAX_HP;
+    score = 0;
     ended = false;
     yaw = 0;
     pitch = 0;
@@ -464,16 +486,13 @@ export function createSantaQuest(container, onExitToMap) {
         if (target.hp <= 0) {
           target.alive = false;
           target.group.visible = false;
-          updateHud();
-          if (elves.every((e) => !e.alive)) {
-            ended = true;
-            active = false;
-            if (document.exitPointerLock) document.exitPointerLock();
-            sound.win();
-            endTitle.textContent = 'VYHRAL SI! Santov dom je tvoj!';
-            endDesc.textContent = `Porazil si všetkých elfov! Zostalo ti ${hp} / ${MAX_HP} životov.`;
-            endOverlay.classList.remove('hidden');
+          target.respawnTimer = 3.0 + Math.random() * 2.5;
+          score += 1;
+          if (score > bestScore) {
+            bestScore = score;
+            saveBestScore(bestScore);
           }
+          updateHud();
         }
       }
     }
@@ -595,9 +614,18 @@ export function createSantaQuest(container, onExitToMap) {
         if (flashTimer <= 0) gun.flash.visible = false;
       }
 
-      // Elfovia sa pozerajú na teba a hádžu hračky!
+      // Elfovia sa pozerajú na teba, hádžu hračky a po porazení sa RESPAWNUJÚ!
       for (const elf of elves) {
-        if (!elf.alive) continue;
+        if (!elf.alive) {
+          elf.respawnTimer -= dt;
+          if (elf.respawnTimer <= 0) {
+            elf.alive = true;
+            elf.hp = 2;
+            elf.group.visible = true;
+            elf.throwTimer = 1.6 + Math.random() * 2.2;
+          }
+          continue;
+        }
         elf.group.lookAt(playerPos.x, elf.y, playerPos.z);
         elf.phase += dt * 4.5;
         elf.armR.rotation.x = Math.sin(elf.phase) * 0.55;
@@ -630,8 +658,9 @@ export function createSantaQuest(container, onExitToMap) {
             ended = true;
             active = false;
             if (document.exitPointerLock) document.exitPointerLock();
-            endTitle.textContent = 'ZOMREL SI!';
-            endDesc.textContent = 'Elfovia ťa trafili hračkami 10-krát. Skús sa viac hýbať a mieriť pravým tlačidlom!';
+            const isNewRecord = score > 0 && score === bestScore;
+            endTitle.textContent = isNewRecord ? 'ZOMREL SI — NOVÝ REKORD! 🏆' : 'ZOMREL SI!';
+            endDesc.textContent = `Tvoje skóre: ${score} elfov · Najlepší rekord: ${bestScore} elfov`;
             endOverlay.classList.remove('hidden');
           }
         } else if (p.life <= 0) {

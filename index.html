@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grinch Stealth 3D</title>
-  <link rel="stylesheet" href="style.css?v=41">
+  <link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
   <!-- Obrazovka s mapou 10 domov (Level Select) -->
@@ -164,14 +164,15 @@
         <span>❤️ Životy: <strong id="sq-hp">10 / 10</strong></span>
         <div class="bar-track"><div id="sq-hp-bar"></div></div>
       </div>
-      <div class="hud-pill">🧝 Elfovia: <strong id="sq-elves">13 / 13</strong></div>
+      <div class="hud-pill">🎯 Skóre: <strong id="sq-score">0</strong></div>
+      <div class="hud-pill">🏆 Rekord: <strong id="sq-best">0</strong></div>
       <button id="btn-sq-map" class="btn-small">← Mapa</button>
     </div>
 
     <div id="sq-start-overlay" class="overlay">
       <div class="overlay-card">
         <h2>🎅 Santov dom — Side Quest</h2>
-        <p>Poraz všetkých elfov na oboch poschodiach! Pozor — hádžu po tebe hračky a máš iba <strong>10 životov</strong>.</p>
+        <p>Strieľaj elfov na oboch poschodiach — stále sa <strong>respawnujú</strong>! Koľko ich trafíš skôr, než ťa 10× zasiahnu hračkou?</p>
         <div class="controls-grid">
           <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> pohyb</div>
           <div><kbd>Myš</kbd> rozhliadanie</div>
@@ -201,6 +202,6 @@
       }
     }
   </script>
-  <script type="module" src="js/game.js?v=41"></script>
+  <script type="module" src="js/game.js?v=42"></script>
 </body>
 </html>
