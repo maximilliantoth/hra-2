@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { LEVELS } from './levels.js?v=40';
-import { sound } from './sound.js?v=40';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=40';
-import { createFurnitureByIndex, createFurnitureByKind, createMallShelf, createCheckoutCounter, createMallDisplay } from './furniture.js?v=40';
-import { createCharacter } from './characters.js?v=40';
-import { createVillageMap3D } from './map3d.js?v=40';
+import { LEVELS } from './levels.js?v=41';
+import { sound } from './sound.js?v=41';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=41';
+import { createFurnitureByIndex, createFurnitureByKind, createMallShelf, createCheckoutCounter, createMallDisplay } from './furniture.js?v=41';
+import { createCharacter } from './characters.js?v=41';
+import { createVillageMap3D } from './map3d.js?v=41';
+import { createSantaQuest } from './santa_quest.js?v=41';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -85,10 +86,13 @@ function saveProgress() {
 // ====== DOM ELEMENTY ======
 const mapScreen = document.getElementById('map-screen');
 const gameScreen = document.getElementById('game-screen');
+const santaScreen = document.getElementById('santa-screen');
+const sqContainer = document.getElementById('sq-container');
 const map3dContainer = document.getElementById('map3d-container');
 const map3dLabels = document.getElementById('map3d-labels');
 const housesContainer = document.getElementById('houses-container');
 let villageMap = null;
+let santaQuest = null;
 const completedCountEl = document.getElementById('completed-count');
 const totalStarsEl = document.getElementById('total-stars');
 const btnResetProgress = document.getElementById('btn-reset-progress');
@@ -227,9 +231,41 @@ function showMapScreen() {
   state.playing = false;
   state.keys.clear();
   gameScreen.classList.remove('active');
+  santaScreen.classList.remove('active');
   mapScreen.classList.add('active');
   renderMap();
 }
+
+function openSantaQuest() {
+  exitPointerLock();
+  state.screen = 'santa';
+  state.playing = false;
+  state.keys.clear();
+  mapScreen.classList.remove('active');
+  gameScreen.classList.remove('active');
+  santaScreen.classList.add('active');
+  if (!santaQuest) {
+    santaQuest = createSantaQuest(sqContainer, showMapScreen);
+  } else {
+    santaQuest.resetQuest();
+  }
+}
+
+document.getElementById('btn-sq-play').addEventListener('click', () => {
+  if (santaQuest) santaQuest.startPlay();
+});
+document.getElementById('btn-sq-retry').addEventListener('click', () => {
+  if (santaQuest) {
+    santaQuest.resetQuest();
+    santaQuest.startPlay();
+  }
+});
+document.getElementById('btn-sq-map').addEventListener('click', () => {
+  if (santaQuest) santaQuest.exit();
+  else showMapScreen();
+});
+document.getElementById('btn-sq-start-map').addEventListener('click', showMapScreen);
+document.getElementById('btn-sq-end-map').addEventListener('click', showMapScreen);
 
 // ====== THREE.JS SCÉNA ======
 let renderer, scene, camera;
@@ -1078,6 +1114,8 @@ function animate(now) {
 
   if (state.screen === 'map' && villageMap) {
     villageMap.update(dt, now);
+  } else if (state.screen === 'santa' && santaQuest) {
+    santaQuest.update(dt, now);
   } else if (state.screen === 'game' && currentLevel) {
     if (state.monsterActive) {
       updateMonsterCutscene(dt, now);
@@ -1855,6 +1893,10 @@ try {
     (idx) => {
       sound.ensureContext();
       startLevel(idx);
+    },
+    () => {
+      sound.ensureContext();
+      openSantaQuest();
     }
   );
   initThree();

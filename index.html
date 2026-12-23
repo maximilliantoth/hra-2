@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grinch Stealth 3D</title>
-  <link rel="stylesheet" href="style.css?v=40">
+  <link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
   <!-- Obrazovka s mapou 10 domov (Level Select) -->
@@ -152,6 +152,47 @@
     </div>
   </section>
 
+  <!-- SIDE QUEST: Santov dom (3D prestrelka s elfami na 2 poschodiach) -->
+  <section id="santa-screen" class="screen">
+    <div id="sq-container"></div>
+    <div id="sq-hurt"></div>
+    <div id="crosshair-sq"></div>
+
+    <div id="sq-hud">
+      <div class="hud-pill">🎅 <strong>Santov dom</strong></div>
+      <div class="hud-pill sq-hp-pill">
+        <span>❤️ Životy: <strong id="sq-hp">10 / 10</strong></span>
+        <div class="bar-track"><div id="sq-hp-bar"></div></div>
+      </div>
+      <div class="hud-pill">🧝 Elfovia: <strong id="sq-elves">13 / 13</strong></div>
+      <button id="btn-sq-map" class="btn-small">← Mapa</button>
+    </div>
+
+    <div id="sq-start-overlay" class="overlay">
+      <div class="overlay-card">
+        <h2>🎅 Santov dom — Side Quest</h2>
+        <p>Poraz všetkých elfov na oboch poschodiach! Pozor — hádžu po tebe hračky a máš iba <strong>10 životov</strong>.</p>
+        <div class="controls-grid">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> pohyb</div>
+          <div><kbd>Myš</kbd> rozhliadanie</div>
+          <div><kbd>Ľavé tlač.</kbd> streľba</div>
+          <div><kbd>Pravé tlač.</kbd> mierenie</div>
+        </div>
+        <button id="btn-sq-play" class="btn-primary">Začať prestrelku!</button>
+        <button id="btn-sq-start-map" class="btn-secondary">Späť na mapu</button>
+      </div>
+    </div>
+
+    <div id="sq-end-overlay" class="overlay hidden">
+      <div class="overlay-card">
+        <h2 id="sq-end-title">Koniec</h2>
+        <p id="sq-end-desc"></p>
+        <button id="btn-sq-retry" class="btn-primary">Hrať znova</button>
+        <button id="btn-sq-end-map" class="btn-secondary">Späť na mapu</button>
+      </div>
+    </div>
+  </section>
+
   <!-- Three.js import map (funguje bez buildovania priamo na GitHub Pages) -->
   <script type="importmap">
     {
@@ -160,6 +201,6 @@
       }
     }
   </script>
-  <script type="module" src="js/game.js?v=40"></script>
+  <script type="module" src="js/game.js?v=41"></script>
 </body>
 </html>

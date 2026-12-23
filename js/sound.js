@@ -93,6 +93,18 @@ class SoundEngine {
     this.tone(190, 0.1, 'sawtooth', 0.12, 55);
     setTimeout(() => this.tone(120, 0.18, 'triangle', 0.11, 40), 70);
   }
+
+  shoot() {
+    this.tone(420, 0.08, 'sawtooth', 0.09, 110);
+  }
+
+  elfHit() {
+    this.tone(680, 0.07, 'triangle', 0.08, 420);
+  }
+
+  toyHit() {
+    this.tone(160, 0.14, 'square', 0.09, 75);
+  }
 }
 
 export const sound = new SoundEngine();

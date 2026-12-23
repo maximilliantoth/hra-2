@@ -552,7 +552,7 @@ function make3DBuilding(style, unlocked) {
   return g;
 }
 
-export function createVillageMap3D(container, labelsLayer, levels, getProgress, onSelectLevel) {
+export function createVillageMap3D(container, labelsLayer, levels, getProgress, onSelectLevel, onSelectSantaQuest) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
@@ -827,14 +827,20 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
 
   santaHouse.position.set(-26, 0, -65);
   santaHouse.rotation.y = 0.25;
+  santaHouse.userData = { isSantaQuest: true, unlocked: true };
   scene.add(santaHouse);
 
   // Štítok „Side Quests“ (bez textu „Čoskoro“)
   const staticLabels = [];
-  function createSignLabel(text, className, x, y, z) {
-    const el = document.createElement('div');
+  function createSignLabel(text, className, x, y, z, onClick = null) {
+    const el = document.createElement(onClick ? 'button' : 'div');
     el.className = `map3d-label road-sign ${className}`;
     el.innerHTML = `<strong>${text}</strong>`;
+    if (onClick) {
+      el.style.pointerEvents = 'auto';
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', onClick);
+    }
     labelsLayer.appendChild(el);
     staticLabels.push({ el, pos: new THREE.Vector3(x, y, z) });
   }
@@ -910,7 +916,9 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     labelEls = [];
 
     createSignLabel('⬅ Side Quests', 'sign-side', -10, 3.6, -57);
-    createSignLabel('🎅 Santov dom', 'sign-santa', -26, 6.4, -65);
+    createSignLabel('🎅 Santov dom', 'sign-santa', -26, 6.4, -65, () => {
+      if (onSelectSantaQuest) onSelectSantaQuest();
+    });
 
     const progress = getProgress();
 
@@ -969,22 +977,24 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(clickable, true);
+    const hits = raycaster.intersectObjects([...clickable, santaHouse], true);
     if (!hits.length) return null;
     let obj = hits[0].object;
-    while (obj && obj.userData.levelIndex === undefined) obj = obj.parent;
+    while (obj && obj.userData.levelIndex === undefined && !obj.userData.isSantaQuest) obj = obj.parent;
     return obj ? obj.userData : null;
   }
 
   renderer.domElement.addEventListener('mousemove', (e) => {
     const hit = hitTest(e);
-    hoveredIdx = hit && hit.unlocked ? hit.levelIndex : -1;
-    renderer.domElement.style.cursor = hoveredIdx >= 0 ? 'pointer' : 'default';
+    hoveredIdx = hit && hit.levelIndex !== undefined && hit.unlocked ? hit.levelIndex : -1;
+    renderer.domElement.style.cursor = (hoveredIdx >= 0 || (hit && hit.isSantaQuest)) ? 'pointer' : 'default';
   });
 
   renderer.domElement.addEventListener('click', (e) => {
     const hit = hitTest(e);
-    if (hit && hit.unlocked) {
+    if (hit && hit.isSantaQuest && onSelectSantaQuest) {
+      onSelectSantaQuest();
+    } else if (hit && hit.unlocked) {
       onSelectLevel(hit.levelIndex);
     }
   });
