@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LEVELS, MAP_POSITIONS } from './levels.js';
 import { sound } from './sound.js';
+import { createWallTexture, createWindowViewTexture } from './textures.js';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -271,12 +272,67 @@ function buildLevel(level) {
   ceiling.position.set(worldW / 2, 4.2, worldH / 2);
   levelGroup.add(ceiling);
 
-  // Materiály
-  const wallMat = new THREE.MeshStandardMaterial({ color: level.wallColor, roughness: 0.7 });
-  const baseboardMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+  // Materiály (steny podľa typu domu: drevo / tehla / biela luxusná vila)
+  const houseStyle = level.style || 'brick';
+  const houseView = level.view || 'forest';
+  const wallTex = createWallTexture(houseStyle);
+  const windowViewTex = createWindowViewTexture(houseView);
+
+  const wallMat = new THREE.MeshStandardMaterial({
+    map: wallTex,
+    roughness: houseStyle === 'villa' ? 0.35 : 0.78,
+    metalness: houseStyle === 'villa' ? 0.08 : 0.0,
+  });
+  const baseboardMat = new THREE.MeshStandardMaterial({
+    color: houseStyle === 'villa' ? 0xd97706 : houseStyle === 'wood' ? 0x451a03 : 0x334155,
+    roughness: houseStyle === 'villa' ? 0.3 : 0.65,
+    metalness: houseStyle === 'villa' ? 0.65 : 0.0,
+  });
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: houseStyle === 'villa' ? 0xfbbf24 : houseStyle === 'wood' ? 0x5c3a21 : 0xf1f5f9,
+    roughness: houseStyle === 'villa' ? 0.25 : 0.6,
+    metalness: houseStyle === 'villa' ? 0.75 : 0.05,
+  });
+  const windowGlassMat = new THREE.MeshBasicMaterial({ map: windowViewTex });
   const boxMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 });
   const treeMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.9 });
+
+  const isInsideFloor = (xIdx, zIdx) => {
+    if (zIdx < 0 || zIdx >= rows || xIdx < 0 || xIdx >= cols) return false;
+    return level.grid[zIdx][xIdx] !== '#';
+  };
+
+  function addWindow(wx, wz, rotY) {
+    const winGroup = new THREE.Group();
+    const wWidth = 2.6;
+    const wHeight = 1.9;
+
+    // Sklo s výhľadom (les / hory / mesto / jazero)
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(wWidth, wHeight), windowGlassMat);
+    winGroup.add(pane);
+
+    // Rám okna (zlatý vo vile, drevený v chate, biely v tehlovom dome)
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(wWidth + 0.28, 0.16, 0.16), frameMat);
+    topBar.position.y = wHeight / 2 + 0.06;
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(wWidth + 0.36, 0.2, 0.28), frameMat);
+    botBar.position.set(0, -wHeight / 2 - 0.06, 0.06);
+    const leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, wHeight + 0.16, 0.16), frameMat);
+    leftBar.position.x = -wWidth / 2 - 0.06;
+    const rightBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, wHeight + 0.16, 0.16), frameMat);
+    rightBar.position.x = wWidth / 2 + 0.06;
+
+    // Mriežka na okne
+    const midV = new THREE.Mesh(new THREE.BoxGeometry(0.08, wHeight, 0.08), frameMat);
+    midV.position.z = 0.03;
+    const midH = new THREE.Mesh(new THREE.BoxGeometry(wWidth, 0.08, 0.08), frameMat);
+    midH.position.z = 0.03;
+
+    winGroup.add(topBar, botBar, leftBar, rightBar, midV, midH);
+    winGroup.position.set(wx, 2.25, wz);
+    winGroup.rotation.y = rotY;
+    levelGroup.add(winGroup);
+  }
 
   for (let gz = 0; gz < rows; gz++) {
     for (let gx = 0; gx < cols; gx++) {
@@ -295,6 +351,19 @@ function buildLevel(level) {
         levelGroup.add(trim);
 
         addSolidBox(x, z, TILE / 2, TILE / 2, true);
+
+        // Okná s výhľadom na vonkajších stenách (smerom do miestnosti)
+        if ((gx + gz) % 2 === 1) {
+          if (gz === 0 && isInsideFloor(gx, 1)) {
+            addWindow(x, z + TILE / 2 + 0.06, 0);
+          } else if (gz === rows - 1 && isInsideFloor(gx, rows - 2)) {
+            addWindow(x, z - TILE / 2 - 0.06, Math.PI);
+          } else if (gx === 0 && isInsideFloor(1, gz)) {
+            addWindow(x + TILE / 2 + 0.06, z, Math.PI / 2);
+          } else if (gx === cols - 1 && isInsideFloor(cols - 2, gz)) {
+            addWindow(x - TILE / 2 - 0.06, z, -Math.PI / 2);
+          }
+        }
       } else if (ch === 'D') {
         // Vchodové dvere (štart + únikový východ)
         const doorMat = new THREE.MeshStandardMaterial({
