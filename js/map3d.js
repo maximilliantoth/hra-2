@@ -619,31 +619,95 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     scene.add(lamp);
   });
 
-  // Jedna súvislá cesta spájajúca všetkých 20 budov od Chaty 1 až po Letisko 20!
-  const roadPts = WORLD_POSITIONS.map((p) => new THREE.Vector3(p.x, 0.05, p.z + 2.2));
+  // NOVÁ ČISTÁ CESTA — vedie popred ploty a bráničky, NIKDY nejde cez domy ani záhrady!
+  const roadPts = [
+    // Spodný rad: Chata 1 až Dom 5 (popred ploty)
+    new THREE.Vector3(-21, 0.04, 17.2),
+    new THREE.Vector3(-9, 0.04, 16.8),
+    new THREE.Vector3(0, 0.04, 17.2),
+    new THREE.Vector3(9, 0.04, 16.6),
+    new THREE.Vector3(19, 0.04, 17.2),
+    // Pravá zákruta okolo Domu 5 a Chaty 6
+    new THREE.Vector3(23.2, 0.04, 12.0),
+    new THREE.Vector3(23.2, 0.04, 4.5),
+    new THREE.Vector3(22.2, 0.04, -5.0),
+    // Popred Obchodné centrum 10 (z = -15, predná stena z = -10.8)
+    new THREE.Vector3(14, 0.04, -8.5),
+    new THREE.Vector3(0, 0.04, -8.8),
+    new THREE.Vector3(-12, 0.04, -8.5),
+    // Výjazd popri obchodnom centre smerom hore na Levely 11–20
+    new THREE.Vector3(-14.5, 0.04, -15.0),
+    new THREE.Vector3(-12, 0.04, -22.5),
+    new THREE.Vector3(2, 0.04, -28.0),
+    new THREE.Vector3(6, 0.04, -38.0),
+    new THREE.Vector3(2, 0.04, -52.0),
+    new THREE.Vector3(6, 0.04, -64.0),
+    // Stredová cesta pomedzi Levely 11–19 (nikdy nekríži domy ani záhrady!)
+    new THREE.Vector3(12, 0.04, -71.0),
+    new THREE.Vector3(3, 0.04, -80.0),
+    new THREE.Vector3(5, 0.04, -93.0),
+    new THREE.Vector3(-1, 0.04, -102.0),
+    new THREE.Vector3(4, 0.04, -114.0),
+    new THREE.Vector3(3, 0.04, -122.0),
+    new THREE.Vector3(-2, 0.04, -131.0),
+    // Rovno ku vchodu Letiska 20 (z = -151, predná stena z = -146.6)
+    new THREE.Vector3(0, 0.04, -142.0),
+  ];
   const curve = new THREE.CatmullRomCurve3(roadPts);
-  const roadGeo = new THREE.TubeGeometry(curve, 220, 1.35, 6, false);
-  roadGeo.scale(1, 0.05, 1);
-  const road = new THREE.Mesh(roadGeo, std(0x475569, 0.88));
-  road.position.y = 0.04;
+
+  // Podkladová vrstva (mierne širší zasnežený obrubník)
+  const curbGeo = new THREE.TubeGeometry(curve, 260, 1.85, 8, false);
+  curbGeo.scale(1, 0.03, 1);
+  const curb = new THREE.Mesh(curbGeo, std(0xcbd5e1, 0.9));
+  curb.position.y = 0.025;
+  curb.receiveShadow = true;
+  scene.add(curb);
+
+  // Samotný asfalt
+  const roadGeo = new THREE.TubeGeometry(curve, 260, 1.4, 8, false);
+  roadGeo.scale(1, 0.04, 1);
+  const road = new THREE.Mesh(roadGeo, std(0x334155, 0.88));
+  road.position.y = 0.042;
+  road.receiveShadow = true;
   scene.add(road);
 
-  // Zasnežený les a lampy pozdĺž hornej cesty
+  // Biele čiary uprostred cesty
+  const dashMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  const dashCount = 64;
+  for (let i = 1; i < dashCount; i++) {
+    const t = i / dashCount;
+    const p = curve.getPointAt(t);
+    const tangent = curve.getTangentAt(t);
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 1.35), dashMat);
+    dash.position.set(p.x, 0.085, p.z);
+    dash.rotation.y = Math.atan2(tangent.x, tangent.z);
+    scene.add(dash);
+  }
+
+  // Svietiace pouličné lampy rovnomerne rozostavané pozdĺž CELEJ cesty!
+  const lampCount = 26;
+  for (let i = 1; i < lampCount; i++) {
+    const t = i / lampCount;
+    const p = curve.getPointAt(t);
+    const tangent = curve.getTangentAt(t).normalize();
+    const side = (i % 2 === 0) ? 1 : -1;
+    const nx = -tangent.z * side;
+    const nz = tangent.x * side;
+    const lamp = makeStreetLamp();
+    lamp.position.set(p.x + nx * 2.25, 0.03, p.z + nz * 2.25);
+    scene.add(lamp);
+  }
+
+  // Zasnežený les pozdĺž hornej cesty
   const upperTrees = [
-    [-14, -26, 1.2], [-18, -32, 1.3], [-12, -38, 1.15], [-16, -45, 1.25], [-10, -54, 1.1],
-    [13, -24, 1.15], [16, -31, 1.3], [11, -38, 1.2], [14, -46, 1.25], [13, -55, 1.15],
-    [-4, -31, 0.95], [5, -41, 1.0], [-14, -58, 1.35], [2, -62, 1.2],
+    [-19, -26, 1.2], [-22, -32, 1.3], [-16, -38, 1.15], [-19, -45, 1.25], [-14, -54, 1.1],
+    [13, -24, 1.15], [16, -31, 1.3], [14, -38, 1.2], [16, -46, 1.25], [15, -55, 1.15],
+    [-6, -35, 0.95], [-8, -46, 1.0], [-14, -58, 1.35], [-10, -64, 1.2],
   ];
   upperTrees.forEach(([tx, tz, ts]) => {
     const t = makePineTree(ts);
     t.position.set(tx, 0, tz);
     scene.add(t);
-  });
-
-  [[4, -28], [-6, -41], [4, -54]].forEach(([lx, lz]) => {
-    const lamp = makeStreetLamp();
-    lamp.position.set(lx, 0.03, lz);
-    scene.add(lamp);
   });
 
   // Stromy pozdĺž hornej cesty k letisku (Levely 11–20)
