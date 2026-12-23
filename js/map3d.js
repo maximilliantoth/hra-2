@@ -735,6 +735,100 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
   sqBoard.rotation.y = 0.25;
   scene.add(sqPost, sqBoard);
 
+  // MAKETA: Santov dom na konci cesty „Side Quests“ (-26, -65)
+  const santaHouse = new THREE.Group();
+  const redWood = std(0xb91c1c, 0.78);
+  const whiteTrim = std(0xf8fafc, 0.85);
+  const goldMat = std(0xfbbf24, 0.25, 0.85);
+  const warmWin = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+
+  // Záhrada so zasneženým plotom
+  santaHouse.add(makeGardenYard(9.6, 7.6, 0xdc2626, 'wood'));
+
+  // Červené zrubové steny + biele rohy
+  const shWalls = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.0, 4.4), redWood);
+  shWalls.position.set(0, 1.58, -0.4);
+  shWalls.castShadow = true;
+  shWalls.receiveShadow = true;
+  santaHouse.add(shWalls);
+
+  for (let ly = 0.55; ly <= 2.65; ly += 0.52) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.14, 4.65), std(0x991b1b, 0.84));
+    beam.position.set(0, ly, -0.4);
+    santaHouse.add(beam);
+  }
+
+  // Hrubá zasnežená sedlová strecha
+  const shRoof = makeGabledRoof(5.8, 4.6, 2.3, std(0x7f1d1d, 0.82), whiteTrim);
+  shRoof.position.set(0, 3.08, -0.4);
+  santaHouse.add(shRoof);
+
+  // Veľký komín s dymom
+  const shChimney = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.2, 0.9), std(0x64748b, 0.88));
+  shChimney.position.set(1.6, 4.5, -0.9);
+  santaHouse.add(shChimney, makeSmokeStack(1.6, 5.8, -0.9));
+
+  // Candy-cane stĺpiky na verande
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.2, 1.25), std(0x5c3a21, 0.85));
+  deck.position.set(0, 0.2, 2.35);
+  santaHouse.add(deck);
+  [-1.4, 1.4].forEach((px) => {
+    const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.9, 10), whiteTrim);
+    cane.position.set(px, 1.15, 2.75);
+    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.03, 6, 12), redWood);
+    stripe.rotation.x = Math.PI / 2;
+    stripe.position.set(px, 1.45, 2.75);
+    const stripe2 = stripe.clone();
+    stripe2.position.y = 0.85;
+    santaHouse.add(cane, stripe, stripe2);
+  });
+  const shPorchRoof = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.18, 1.4), whiteTrim);
+  shPorchRoof.position.set(0, 2.1, 2.35);
+  shPorchRoof.rotation.x = 0.16;
+  santaHouse.add(shPorchRoof);
+
+  // Dvere s vianočným vencom + zlaté okná
+  const shDoor = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 0.14), std(0x14532d, 0.72));
+  shDoor.position.set(0, 1.0, 1.85);
+  const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 8, 14), std(0x16a34a, 0.8));
+  wreath.position.set(0, 1.32, 1.94);
+  santaHouse.add(shDoor, wreath);
+
+  [-1.85, 1.85].forEach((wx) => {
+    const win = makeFramedWindow(1.05, 0.95, warmWin, whiteTrim);
+    win.position.set(wx, 1.65, 1.85);
+    santaHouse.add(win);
+  });
+
+  // Červené sane zaparkované vedľa Santovho domu
+  const sleigh = new THREE.Group();
+  const sBody = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.52, 0.95), redWood);
+  sBody.position.y = 0.42;
+  const sTrim = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.1, 1.0), goldMat);
+  sTrim.position.y = 0.68;
+  [-0.38, 0.38].forEach((rz) => {
+    const runner = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.08), goldMat);
+    runner.position.set(0, 0.14, rz);
+    sleigh.add(runner);
+  });
+  sleigh.add(sBody, sTrim);
+  sleigh.position.set(3.45, 0.08, 2.05);
+  sleigh.rotation.y = -0.35;
+  santaHouse.add(sleigh);
+
+  // Veľký vianočný stromček a snehuliak v záhrade
+  const shTree = makePineTree(0.95);
+  shTree.position.set(-3.45, 0.08, -1.6);
+  const shStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.24), goldMat);
+  shStar.position.set(-3.45, 3.85, -1.6);
+  const shSnowman = makeSnowman();
+  shSnowman.position.set(-2.95, 0.08, 2.1);
+  santaHouse.add(shTree, shStar, shSnowman);
+
+  santaHouse.position.set(-26, 0, -65);
+  santaHouse.rotation.y = 0.25;
+  scene.add(santaHouse);
+
   // Štítok „Side Quests“ (bez textu „Čoskoro“)
   const staticLabels = [];
   function createSignLabel(text, className, x, y, z) {
@@ -816,6 +910,7 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     labelEls = [];
 
     createSignLabel('⬅ Side Quests', 'sign-side', -10, 3.6, -57);
+    createSignLabel('🎅 Santov dom', 'sign-santa', -26, 6.4, -65);
 
     const progress = getProgress();
 
