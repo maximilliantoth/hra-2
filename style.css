@@ -194,6 +194,23 @@ body {
   cursor: not-allowed;
 }
 
+.map3d-label.road-sign {
+  pointer-events: none;
+  font-size: 0.88rem;
+  padding: 6px 14px;
+  border-width: 2px;
+}
+
+.map3d-label.sign-side {
+  background: rgba(76, 29, 149, 0.92);
+  border-color: #c4b5fd;
+}
+
+.map3d-label.sign-levels {
+  background: rgba(12, 74, 110, 0.92);
+  border-color: #7dd3fc;
+}
+
 #houses-container {
   position: absolute;
   inset: 0;

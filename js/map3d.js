@@ -263,10 +263,10 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
   sun.shadow.camera.bottom = -32;
   scene.add(sun);
 
-  // Zasnežený zelený základ dedinky (väčší, aby cesta mohla pokračovať hore!)
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(130, 160), std(0x166534, 0.92));
+  // Zasnežený zelený základ dedinky (väčší, aby cesta mohla pokračovať hore až k rozdvojeniu!)
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 190), std(0x166534, 0.92));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.z = -24;
+  ground.position.z = -36;
   ground.receiveShadow = true;
   scene.add(ground);
 
@@ -335,14 +335,61 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     scene.add(lamp);
   });
 
-  // Malá zasnežená vyhliadka / ceduľa „Čoskoro ďalšie levely!“ na konci cesty
-  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.4, 8), std(0x5c3a21, 0.85));
-  signPost.position.set(6, 1.2, -59);
-  const signPanel = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.3, 0.2), std(0x1e3a8a, 0.5));
-  signPanel.position.set(6, 2.35, -59);
-  const signBorder = new THREE.Mesh(new THREE.BoxGeometry(3.38, 1.48, 0.16), std(0xfbbf24, 0.35, 0.7));
-  signBorder.position.set(6, 2.35, -59);
-  scene.add(signPost, signBorder, signPanel);
+  // Rozdvojenie cesty na konci: vľavo „Side Quests“, vpravo „Levels“!
+  const leftBranchCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(6, 0.05, -58),
+    new THREE.Vector3(-2, 0.05, -63),
+    new THREE.Vector3(-12, 0.05, -70),
+    new THREE.Vector3(-18, 0.05, -79),
+  ]);
+  const leftBranchGeo = new THREE.TubeGeometry(leftBranchCurve, 40, 1.25, 6, false);
+  leftBranchGeo.scale(1, 0.05, 1);
+  const leftBranch = new THREE.Mesh(leftBranchGeo, std(0x4c1d95, 0.85));
+  leftBranch.position.y = 0.04;
+  scene.add(leftBranch);
+
+  const rightBranchCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(6, 0.05, -58),
+    new THREE.Vector3(13, 0.05, -63),
+    new THREE.Vector3(21, 0.05, -70),
+    new THREE.Vector3(26, 0.05, -79),
+  ]);
+  const rightBranchGeo = new THREE.TubeGeometry(rightBranchCurve, 40, 1.25, 6, false);
+  rightBranchGeo.scale(1, 0.05, 1);
+  const rightBranch = new THREE.Mesh(rightBranchGeo, std(0x1e3a8a, 0.85));
+  rightBranch.position.y = 0.04;
+  scene.add(rightBranch);
+
+  // 3D rázcestník pri rozdvojení ciest
+  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 4.2, 8), std(0x5c3a21, 0.85));
+  signPost.position.set(6, 2.1, -60.5);
+  const leftArm = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.72, 0.2), std(0x6d28d9, 0.55));
+  leftArm.position.set(4.3, 3.6, -60.5);
+  leftArm.rotation.y = 0.18;
+  const rightArm = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.72, 0.2), std(0x0284c7, 0.55));
+  rightArm.position.set(7.7, 2.9, -60.5);
+  rightArm.rotation.y = -0.18;
+  scene.add(signPost, leftArm, rightArm);
+
+  // Extra stromy okolo rozdvojenia
+  [
+    [-22, -72, 1.25], [-14, -78, 1.15], [-6, -72, 1.05],
+    [14, -75, 1.15], [22, -79, 1.25], [30, -72, 1.2],
+  ].forEach(([tx, tz, ts]) => {
+    const t = makePineTree(ts);
+    t.position.set(tx, 0, tz);
+    scene.add(t);
+  });
+
+  // Štítky „Side Quests“ a „Levels“ pri oboch cestách
+  const staticLabels = [];
+  function createSignLabel(text, className, x, y, z) {
+    const el = document.createElement('div');
+    el.className = `map3d-label road-sign ${className}`;
+    el.innerHTML = `<strong>${text}</strong><span>Čoskoro</span>`;
+    labelsLayer.appendChild(el);
+    staticLabels.push({ el, pos: new THREE.Vector3(x, y, z) });
+  }
 
   // Les a stromy okolo celej dedinky
   const treeCoords = [
@@ -386,8 +433,12 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
     buildingsGroup = new THREE.Group();
     scene.add(buildingsGroup);
     labelsLayer.innerHTML = '';
+    staticLabels.length = 0;
     clickable = [];
     labelEls = [];
+
+    createSignLabel('⬅ Side Quests', 'sign-side', -9, 3.6, -66);
+    createSignLabel('Levels ➡', 'sign-levels', 19, 3.6, -66);
 
     const progress = getProgress();
 
@@ -473,7 +524,7 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
   let lastPanY = 0;
 
   function clampScroll(val) {
-    return Math.max(-46, Math.min(4, val));
+    return Math.max(-64, Math.min(4, val));
   }
 
   renderer.domElement.addEventListener('wheel', (e) => {
@@ -533,10 +584,10 @@ export function createVillageMap3D(container, labelsLayer, levels, getProgress, 
 
     renderer.render(scene, camera);
 
-    // Premieta 3D pozície štítkov nad každú budovu na obrazovku (skry ak sú za kamerou)
+    // Premieta 3D pozície štítkov nad každú budovu aj rázcestník na obrazovku
     const w = container.clientWidth;
     const h = container.clientHeight;
-    labelEls.forEach(({ el, pos }) => {
+    [...labelEls, ...staticLabels].forEach(({ el, pos }) => {
       const proj = pos.clone().project(camera);
       if (proj.z > 1 || proj.z < -1) {
         el.style.display = 'none';
