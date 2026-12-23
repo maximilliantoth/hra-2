@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grinch Stealth 3D</title>
-  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
   <!-- Obrazovka s mapou 10 domov (Level Select) -->
@@ -128,15 +128,25 @@
       </div>
     </div>
 
-    <!-- Overlay: Výhra / koniec domu (zjedla ťa príšera) -->
+    <!-- Overlay: Výhra -->
     <div id="win-overlay" class="overlay hidden">
       <div class="overlay-card success">
-        <h2>ZJEDLA ŤA PRÍŠERA!</h2>
+        <h2>Darčeky sú tvoje!</h2>
         <div id="win-stars" class="stars-display">★★★</div>
         <p id="win-summary">Čas: 00:00</p>
         <button id="btn-next-level" class="btn-primary">Ďalší dom</button>
         <button id="btn-win-retry" class="btn-secondary">Hrať znova</button>
         <button id="btn-win-map" class="btn-secondary">Späť na mapu</button>
+      </div>
+    </div>
+
+    <!-- Overlay: Zjedla ťa príšera (nedokončil si level) -->
+    <div id="monster-overlay" class="overlay hidden">
+      <div class="overlay-card danger">
+        <h2>ZJEDLA ŤA PRÍŠERA!</h2>
+        <p>Vyšiel si z domu skôr, než si zobral všetky darčeky! Nabudúce ich najprv pozbieraj všetky.</p>
+        <button id="btn-monster-retry" class="btn-primary">Skúsiť znova</button>
+        <button id="btn-monster-map" class="btn-secondary">Späť na mapu</button>
       </div>
     </div>
   </section>
@@ -149,6 +159,6 @@
       }
     }
   </script>
-  <script type="module" src="js/game.js?v=25"></script>
+  <script type="module" src="js/game.js?v=26"></script>
 </body>
 </html>

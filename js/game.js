@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=25';
-import { sound } from './sound.js?v=25';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=25';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=25';
-import { createCharacter } from './characters.js?v=25';
-import { createVillageMap3D } from './map3d.js?v=25';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=26';
+import { sound } from './sound.js?v=26';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=26';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=26';
+import { createCharacter } from './characters.js?v=26';
+import { createVillageMap3D } from './map3d.js?v=26';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -108,6 +108,7 @@ const startOverlay = document.getElementById('start-overlay');
 const overlayLevelTitle = document.getElementById('overlay-level-title');
 const overlayLevelDesc = document.getElementById('overlay-level-desc');
 const caughtOverlay = document.getElementById('caught-overlay');
+const monsterOverlay = document.getElementById('monster-overlay');
 const winOverlay = document.getElementById('win-overlay');
 const winStarsEl = document.getElementById('win-stars');
 const winSummaryEl = document.getElementById('win-summary');
@@ -876,6 +877,7 @@ function startLevel(index) {
   mapScreen.classList.remove('active');
   gameScreen.classList.add('active');
   caughtOverlay.classList.add('hidden');
+  monsterOverlay.classList.add('hidden');
   winOverlay.classList.add('hidden');
   startOverlay.classList.remove('hidden');
   hudMessage.classList.add('hidden');
@@ -1022,6 +1024,11 @@ document.getElementById('btn-retry').addEventListener('click', () => {
   resumePlay();
 });
 document.getElementById('btn-caught-map').addEventListener('click', showMapScreen);
+document.getElementById('btn-monster-retry').addEventListener('click', () => {
+  startLevel(state.levelIndex);
+  resumePlay();
+});
+document.getElementById('btn-monster-map').addEventListener('click', showMapScreen);
 document.getElementById('btn-win-retry').addEventListener('click', () => {
   startLevel(state.levelIndex);
   resumePlay();
@@ -1483,16 +1490,20 @@ function updateGuards(dt) {
 function updateExit() {
   if (!exitDoor) return;
   const ready = state.giftsCollected >= state.giftsTotal;
+  const d = Math.hypot(playerPos.x - exitDoor.x, playerPos.z - exitDoor.z);
+
   if (ready) {
     exitDoor.doorMat.emissive.setHex(0x22c55e);
     exitDoor.doorMat.emissiveIntensity = 0.9;
     exitDoor.beaconMat.opacity = 0.35;
     exitDoor.doorLight.intensity = 2.2;
 
-    const d = Math.hypot(playerPos.x - exitDoor.x, playerPos.z - exitDoor.z);
-    if (d < 2.4 && !state.monsterActive) {
-      startMonsterCutscene();
+    if (d < 2.4) {
+      triggerWin();
     }
+  } else if (state.elapsed > 2.2 && d < 1.85 && !state.monsterActive) {
+    // Ak vyjdeš von bez všetkých darčekov → ZJE ŤA PRÍŠERA!
+    startMonsterCutscene();
   }
 }
 
@@ -1626,7 +1637,11 @@ function updateMonsterCutscene(dt, now) {
 
   if (t >= 2.15) {
     state.monsterActive = false;
-    triggerWin();
+    state.ended = true;
+    state.playing = false;
+    hidePrompt.classList.add('hidden');
+    hudMessage.classList.add('hidden');
+    monsterOverlay.classList.remove('hidden');
   }
 }
 
