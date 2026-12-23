@@ -468,39 +468,116 @@ function createGift(x, z) {
 function createGuard(def) {
   const start = tileToWorld(def.path[0][0], def.path[0][1]);
   const group = new THREE.Group();
+  const type = def.type || 'man';
 
-  // Telo obyvateľa (vianočný sveter)
-  const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.36, 0.44, 1.35, 12),
-    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.7 })
-  );
-  body.position.y = 0.7;
-  body.castShadow = true;
-  group.add(body);
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: type === 'grandma' ? 0xf5d0b5 : 0xfcd5b5,
+    roughness: 0.65,
+  });
 
-  // Hlava
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.28, 12, 12),
-    new THREE.MeshStandardMaterial({ color: 0xfcd5b5, roughness: 0.65 })
-  );
-  head.position.y = 1.62;
-  group.add(head);
+  if (type === 'man') {
+    // MUŽ: modrý sveter, krátke hnedé vlasy a brada
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.44, 1.38, 12),
+      new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.72 })
+    );
+    body.position.y = 0.72;
+    body.castShadow = true;
+    group.add(body);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), skinMat);
+    head.position.y = 1.66;
+    group.add(head);
+
+    const hair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.29, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.MeshStandardMaterial({ color: 0x4a3121, roughness: 0.85 })
+    );
+    hair.position.y = 1.68;
+    group.add(hair);
+
+    const mustache = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.05, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.9 })
+    );
+    mustache.position.set(0, 1.56, 0.25);
+    group.add(mustache);
+  } else if (type === 'woman') {
+    // ŽENA: fialové/ružové šaty a dlhé vlasy
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.5, 1.36, 12),
+      new THREE.MeshStandardMaterial({ color: 0x9333ea, roughness: 0.68 })
+    );
+    body.position.y = 0.7;
+    body.castShadow = true;
+    group.add(body);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 12), skinMat);
+    head.position.y = 1.62;
+    group.add(head);
+
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.78 });
+    const hairTop = new THREE.Mesh(
+      new THREE.SphereGeometry(0.29, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6),
+      hairMat
+    );
+    hairTop.position.y = 1.64;
+    group.add(hairTop);
+
+    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.55, 0.16), hairMat);
+    hairBack.position.set(0, 1.42, -0.2);
+    group.add(hairBack);
+  } else {
+    // BABKA: zelenkavý sveter, biela zástera, sivý drdol a okuliare
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.34, 0.48, 1.24, 12),
+      new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.8 })
+    );
+    body.position.y = 0.64;
+    body.castShadow = true;
+    group.add(body);
+
+    const apron = new THREE.Mesh(
+      new THREE.BoxGeometry(0.44, 0.72, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 })
+    );
+    apron.position.set(0, 0.52, 0.36);
+    group.add(apron);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 12), skinMat);
+    head.position.y = 1.48;
+    group.add(head);
+
+    const grayHairMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.88 });
+    const hair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.285, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      grayHairMat
+    );
+    hair.position.y = 1.5;
+    group.add(hair);
+
+    // Drdol na vrchu hlavy
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), grayHairMat);
+    bun.position.set(0, 1.72, -0.2);
+    group.add(bun);
+
+    // Okuliare
+    const glassMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
+    const frameL = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.014, 6, 12), glassMat);
+    const frameR = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.014, 6, 12), glassMat);
+    frameL.position.set(-0.09, 1.52, 0.25);
+    frameR.position.set(0.09, 1.52, 0.25);
+    group.add(frameL, frameR);
+  }
 
   // Oči (ukazujú smer pohľadu)
+  const eyeY = type === 'grandma' ? 1.52 : type === 'woman' ? 1.65 : 1.69;
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eyeMat);
-  const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eyeMat);
-  eyeL.position.set(-0.09, 1.65, 0.24);
-  eyeR.position.set(0.09, 1.65, 0.24);
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), eyeMat);
+  const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), eyeMat);
+  eyeL.position.set(-0.09, eyeY, 0.24);
+  eyeR.position.set(0.09, eyeY, 0.24);
   group.add(eyeL, eyeR);
-
-  // Zelená čiapka alebo čelenka
-  const hat = new THREE.Mesh(
-    new THREE.ConeGeometry(0.28, 0.45, 10),
-    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.8 })
-  );
-  hat.position.y = 2.02;
-  group.add(hat);
 
   // Viditeľný zorný kužeľ na zemi (vision cone ako v Robbery Bob!)
   const scaledViewDist = def.viewDist * 1.4;

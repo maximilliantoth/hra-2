@@ -24,7 +24,7 @@ export const LEVELS = [
   {
     id: 1,
     name: 'Dom 1 — Malá chatka',
-    desc: 'Ľahký úvod: 1 pomalý obyvateľ a 3 darčeky.',
+    desc: 'Ľahký úvod: stráži to 1 pomalý muž a sú tu 3 darčeky.',
     wallColor: 0xe2e8f0,
     floorColor: 0x7c5c43,
     targetTime: 40,
@@ -37,13 +37,13 @@ export const LEVELS = [
       '###D###',
     ],
     guards: [
-      { path: [[1, 3], [5, 3], [4, 3], [2, 3]], speed: 1.8, viewDist: 5.5, viewAngle: 0.72 },
+      { type: 'man', path: [[1, 3], [5, 3], [4, 3], [2, 3]], speed: 1.8, viewDist: 5.5, viewAngle: 0.72 },
     ],
   },
   {
     id: 2,
     name: 'Dom 2 — Susedova chalupa',
-    desc: 'Dve izby a 4 darčeky. Skús použiť stenu ako úkryt.',
+    desc: 'Dve izby a 4 darčeky. Doma je žena — použi stenu ako úkryt.',
     wallColor: 0xfde68a,
     floorColor: 0x6b4f3a,
     targetTime: 50,
@@ -57,13 +57,13 @@ export const LEVELS = [
       '####D####',
     ],
     guards: [
-      { path: [[3, 3], [5, 3]], speed: 2.1, viewDist: 6.0, viewAngle: 0.75 },
+      { type: 'woman', path: [[3, 3], [5, 3]], speed: 2.1, viewDist: 6.0, viewAngle: 0.75 },
     ],
   },
   {
     id: 3,
     name: 'Dom 3 — Rodinný dom',
-    desc: 'Už tu hliadkujú 2 obyvatelia! Drž Shift pre tichú chôdzu.',
+    desc: 'Hliadkuje tu babka aj muž! Drž Shift pre tichú chôdzu.',
     wallColor: 0xcbd5e1,
     floorColor: 0x785946,
     targetTime: 60,
@@ -77,8 +77,8 @@ export const LEVELS = [
       '####D####',
     ],
     guards: [
-      { path: [[1, 1], [1, 5], [3, 3]], speed: 2.2, viewDist: 6.0, viewAngle: 0.76 },
-      { path: [[7, 5], [7, 1], [5, 3]], speed: 2.2, viewDist: 6.0, viewAngle: 0.76 },
+      { type: 'grandma', path: [[1, 1], [1, 5], [3, 3]], speed: 2.2, viewDist: 6.0, viewAngle: 0.76 },
+      { type: 'man', path: [[7, 5], [7, 1], [5, 3]], speed: 2.2, viewDist: 6.0, viewAngle: 0.76 },
     ],
   },
   {
@@ -98,8 +98,8 @@ export const LEVELS = [
       '#####D#####',
     ],
     guards: [
-      { path: [[1, 1], [3, 1], [3, 2], [1, 2]], speed: 2.4, viewDist: 6.4, viewAngle: 0.78 },
-      { path: [[9, 1], [7, 1], [7, 2], [9, 2]], speed: 2.3, viewDist: 6.2, viewAngle: 0.78 },
+      { type: 'woman', path: [[1, 1], [3, 1], [3, 2], [1, 2]], speed: 2.4, viewDist: 6.4, viewAngle: 0.78 },
+      { type: 'grandma', path: [[9, 1], [7, 1], [7, 2], [9, 2]], speed: 2.3, viewDist: 6.2, viewAngle: 0.78 },
     ],
   },
   {
@@ -119,8 +119,8 @@ export const LEVELS = [
       '#####D#####',
     ],
     guards: [
-      { path: [[1, 3], [4, 3]], speed: 2.6, viewDist: 6.5, viewAngle: 0.8 },
-      { path: [[6, 3], [9, 3]], speed: 2.6, viewDist: 6.5, viewAngle: 0.8 },
+      { type: 'man', path: [[1, 3], [4, 3]], speed: 2.6, viewDist: 6.5, viewAngle: 0.8 },
+      { type: 'woman', path: [[6, 3], [9, 3]], speed: 2.6, viewDist: 6.5, viewAngle: 0.8 },
     ],
   },
   {
@@ -140,9 +140,9 @@ export const LEVELS = [
       '#####D#####',
     ],
     guards: [
-      { path: [[1, 1], [1, 5]], speed: 2.6, viewDist: 6.6, viewAngle: 0.8 },
-      { path: [[9, 5], [9, 1]], speed: 2.6, viewDist: 6.6, viewAngle: 0.8 },
-      { path: [[4, 2], [6, 2], [6, 4], [4, 4]], speed: 2.5, viewDist: 6.2, viewAngle: 0.8 },
+      { type: 'grandma', path: [[1, 1], [1, 5]], speed: 2.6, viewDist: 6.6, viewAngle: 0.8 },
+      { type: 'man', path: [[9, 5], [9, 1]], speed: 2.6, viewDist: 6.6, viewAngle: 0.8 },
+      { type: 'woman', path: [[4, 2], [6, 2], [6, 4], [4, 4]], speed: 2.5, viewDist: 6.2, viewAngle: 0.8 },
     ],
   },
   {
@@ -163,9 +163,9 @@ export const LEVELS = [
       '######D######',
     ],
     guards: [
-      { path: [[1, 1], [3, 1], [3, 3], [1, 3]], speed: 2.7, viewDist: 6.8, viewAngle: 0.82 },
-      { path: [[11, 1], [9, 1], [9, 3], [11, 3]], speed: 2.7, viewDist: 6.8, viewAngle: 0.82 },
-      { path: [[5, 5], [7, 5], [7, 6], [5, 6]], speed: 2.8, viewDist: 6.6, viewAngle: 0.82 },
+      { type: 'man', path: [[1, 1], [3, 1], [3, 3], [1, 3]], speed: 2.7, viewDist: 6.8, viewAngle: 0.82 },
+      { type: 'woman', path: [[11, 1], [9, 1], [9, 3], [11, 3]], speed: 2.7, viewDist: 6.8, viewAngle: 0.82 },
+      { type: 'grandma', path: [[5, 5], [7, 5], [7, 6], [5, 6]], speed: 2.8, viewDist: 6.6, viewAngle: 0.82 },
     ],
   },
   {
@@ -186,10 +186,10 @@ export const LEVELS = [
       '######D######',
     ],
     guards: [
-      { path: [[1, 1], [1, 5], [2, 5], [2, 1]], speed: 2.8, viewDist: 7.0, viewAngle: 0.84 },
-      { path: [[11, 1], [11, 5], [10, 5], [10, 1]], speed: 2.8, viewDist: 7.0, viewAngle: 0.84 },
-      { path: [[4, 2], [8, 2]], speed: 2.9, viewDist: 6.8, viewAngle: 0.84 },
-      { path: [[4, 5], [8, 5]], speed: 2.9, viewDist: 6.6, viewAngle: 0.84 },
+      { type: 'woman', path: [[1, 1], [1, 5], [2, 5], [2, 1]], speed: 2.8, viewDist: 7.0, viewAngle: 0.84 },
+      { type: 'man', path: [[11, 1], [11, 5], [10, 5], [10, 1]], speed: 2.8, viewDist: 7.0, viewAngle: 0.84 },
+      { type: 'grandma', path: [[4, 2], [8, 2]], speed: 2.9, viewDist: 6.8, viewAngle: 0.84 },
+      { type: 'woman', path: [[4, 5], [8, 5]], speed: 2.9, viewDist: 6.6, viewAngle: 0.84 },
     ],
   },
   {
@@ -211,10 +211,10 @@ export const LEVELS = [
       '#######D#######',
     ],
     guards: [
-      { path: [[1, 1], [3, 1], [3, 3], [1, 3]], speed: 3.0, viewDist: 7.2, viewAngle: 0.85 },
-      { path: [[13, 1], [11, 1], [11, 3], [13, 3]], speed: 3.0, viewDist: 7.2, viewAngle: 0.85 },
-      { path: [[5, 2], [9, 2]], speed: 3.0, viewDist: 7.2, viewAngle: 0.85 },
-      { path: [[4, 6], [10, 6]], speed: 3.1, viewDist: 7.0, viewAngle: 0.85 },
+      { type: 'grandma', path: [[1, 1], [3, 1], [3, 3], [1, 3]], speed: 3.0, viewDist: 7.2, viewAngle: 0.85 },
+      { type: 'man', path: [[13, 1], [11, 1], [11, 3], [13, 3]], speed: 3.0, viewDist: 7.2, viewAngle: 0.85 },
+      { type: 'woman', path: [[5, 2], [9, 2]], speed: 3.0, viewDist: 7.2, viewAngle: 0.85 },
+      { type: 'man', path: [[4, 6], [10, 6]], speed: 3.1, viewDist: 7.0, viewAngle: 0.85 },
     ],
   },
   {
@@ -236,11 +236,11 @@ export const LEVELS = [
       '#######D#######',
     ],
     guards: [
-      { path: [[1, 1], [1, 3], [2, 3], [2, 1]], speed: 3.2, viewDist: 7.4, viewAngle: 0.88 },
-      { path: [[13, 1], [13, 3], [12, 3], [12, 1]], speed: 3.2, viewDist: 7.4, viewAngle: 0.88 },
-      { path: [[6, 1], [8, 1], [8, 2], [6, 2]], speed: 3.2, viewDist: 7.4, viewAngle: 0.88 },
-      { path: [[1, 5], [1, 7], [2, 7], [2, 5]], speed: 3.2, viewDist: 7.2, viewAngle: 0.88 },
-      { path: [[13, 5], [13, 7], [12, 7], [12, 5]], speed: 3.2, viewDist: 7.2, viewAngle: 0.88 },
+      { type: 'man', path: [[1, 1], [1, 3], [2, 3], [2, 1]], speed: 3.2, viewDist: 7.4, viewAngle: 0.88 },
+      { type: 'woman', path: [[13, 1], [13, 3], [12, 3], [12, 1]], speed: 3.2, viewDist: 7.4, viewAngle: 0.88 },
+      { type: 'grandma', path: [[6, 1], [8, 1], [8, 2], [6, 2]], speed: 3.2, viewDist: 7.4, viewAngle: 0.88 },
+      { type: 'woman', path: [[1, 5], [1, 7], [2, 7], [2, 5]], speed: 3.2, viewDist: 7.2, viewAngle: 0.88 },
+      { type: 'man', path: [[13, 5], [13, 7], [12, 7], [12, 5]], speed: 3.2, viewDist: 7.2, viewAngle: 0.88 },
     ],
   },
 ];
