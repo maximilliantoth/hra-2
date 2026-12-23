@@ -15,12 +15,12 @@ export function createSofaSet(style = 'brick') {
   const pillowMat = new THREE.MeshStandardMaterial({ color: pillowColor, roughness: 0.8 });
   const legMat = woodDark();
 
-  // Koberec pod gaučom
+  // Koberec pod gaučom (nad podlahou y=0.05)
   const rug = new THREE.Mesh(
     new THREE.BoxGeometry(3.4, 0.04, 2.8),
     new THREE.MeshStandardMaterial({ color: style === 'villa' ? 0xfef3c7 : 0x7f1d1d, roughness: 0.96 })
   );
-  rug.position.y = 0.02;
+  rug.position.y = 0.07;
   group.add(rug);
 
   // Nôžky
@@ -236,12 +236,12 @@ export function createBathroomSet() {
   });
   const metal = chrome();
 
-  // Dlaždičková podložka pod kúpeľňou
+  // Dlaždičková podložka pod kúpeľňou (nad podlahou y=0.05)
   const tile = new THREE.Mesh(
     new THREE.BoxGeometry(3.2, 0.04, 2.7),
     new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.45 })
   );
-  tile.position.y = 0.02;
+  tile.position.y = 0.07;
   group.add(tile);
 
   // Vaňa
@@ -345,11 +345,15 @@ export function createBedroomSet(style = 'brick') {
 
 const FURNITURE_TYPES = ['sofa', 'kitchen', 'dining', 'bathroom', 'bedroom'];
 
-export function createFurnitureByIndex(index, style) {
-  const kind = FURNITURE_TYPES[index % FURNITURE_TYPES.length];
+export function createFurnitureByKind(kind, style) {
   if (kind === 'sofa') return { kind, mesh: createSofaSet(style) };
   if (kind === 'kitchen') return { kind, mesh: createKitchenSet(style) };
   if (kind === 'dining') return { kind, mesh: createDiningSet() };
   if (kind === 'bathroom') return { kind, mesh: createBathroomSet() };
   return { kind, mesh: createBedroomSet(style) };
+}
+
+export function createFurnitureByIndex(index, style) {
+  const kind = FURNITURE_TYPES[index % FURNITURE_TYPES.length];
+  return createFurnitureByKind(kind, style);
 }

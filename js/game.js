@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js';
-import { sound } from './sound.js';
-import { createWallTexture, createWindowViewTexture } from './textures.js';
-import { createFurnitureByIndex } from './furniture.js';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=7';
+import { sound } from './sound.js?v=7';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=7';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=7';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -448,8 +448,11 @@ function buildLevel(level) {
         treeGroup.position.set(x, 0, z);
         levelGroup.add(treeGroup);
         addSolidBox(x, z, 0.8, 0.8, true);
-      } else if (ch === 'B') {
-        const { mesh } = createFurnitureByIndex(furnitureCounter++, houseStyle);
+      } else if (ch === 'B' || ch === 'S' || ch === 'K' || ch === 'E' || ch === 'W' || ch === 'P') {
+        const kindMap = { S: 'sofa', K: 'kitchen', E: 'dining', W: 'bathroom', P: 'bedroom' };
+        const { mesh } = ch === 'B'
+          ? createFurnitureByIndex(furnitureCounter++, houseStyle)
+          : createFurnitureByKind(kindMap[ch], houseStyle);
         mesh.position.set(x, 0, z);
         levelGroup.add(mesh);
         addSolidBox(x, z, 1.35, 1.15, true);
@@ -1188,7 +1191,7 @@ function drawMinimap() {
           minimapCtx.beginPath();
           minimapCtx.arc(rx + rs / 2, rz + rs / 2, rs * 0.3, 0, Math.PI * 2);
           minimapCtx.fill();
-        } else if (ch === 'B') {
+        } else if (ch === 'B' || ch === 'S' || ch === 'K' || ch === 'E' || ch === 'W' || ch === 'P') {
           minimapCtx.fillStyle = '#8d6e63';
           minimapCtx.fillRect(rx + rs * 0.25, rz + rs * 0.25, rs * 0.5, rs * 0.5);
         }

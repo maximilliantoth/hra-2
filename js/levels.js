@@ -31,15 +31,15 @@ export const LEVELS = [
     floorColor: 0x7c5c43,
     targetTime: 40,
     grid: [
-      '#######',
-      '#G.T.G#',
-      '#..B..#',
-      '#.....#',
-      '#G...##',
-      '###D###',
+      '#########',
+      '#K.G.T.P#',
+      '#..S.E..#',
+      '#.......#',
+      '#W..G..G#',
+      '####D####',
     ],
     guards: [
-      { type: 'man', path: [[1, 3], [5, 3], [4, 3], [2, 3]], speed: 1.8, viewDist: 5.5, viewAngle: 0.72 },
+      { type: 'man', path: [[1, 3], [7, 3]], speed: 1.8, viewDist: 5.5, viewAngle: 0.72 },
     ],
   },
   {
