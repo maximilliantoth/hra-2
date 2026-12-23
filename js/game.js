@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { LEVELS } from './levels.js?v=33';
-import { sound } from './sound.js?v=33';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=33';
-import { createFurnitureByIndex, createFurnitureByKind, createMallShelf, createCheckoutCounter, createMallDisplay } from './furniture.js?v=33';
-import { createCharacter } from './characters.js?v=33';
-import { createVillageMap3D } from './map3d.js?v=33';
+import { LEVELS } from './levels.js?v=34';
+import { sound } from './sound.js?v=34';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=34';
+import { createFurnitureByIndex, createFurnitureByKind, createMallShelf, createCheckoutCounter, createMallDisplay } from './furniture.js?v=34';
+import { createCharacter } from './characters.js?v=34';
+import { createVillageMap3D } from './map3d.js?v=34';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -54,9 +54,18 @@ function loadProgress() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const stars = parsed.stars || {};
+      let unlocked = parsed.unlocked || 1;
+      // Ak hráč už predtým prešiel napr. Level 10, automaticky odomkni aj ďalší nový level (11)!
+      for (const [idStr, count] of Object.entries(stars)) {
+        const idNum = Number(idStr);
+        if (count > 0 && idNum + 1 > unlocked) {
+          unlocked = idNum + 1;
+        }
+      }
       return {
-        unlocked: Math.max(1, Math.min(LEVELS.length, parsed.unlocked || 1)),
-        stars: parsed.stars || {},
+        unlocked: Math.max(1, Math.min(LEVELS.length, unlocked)),
+        stars,
       };
     }
   } catch {
