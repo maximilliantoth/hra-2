@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=8';
-import { sound } from './sound.js?v=8';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=8';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=8';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=9';
+import { sound } from './sound.js?v=9';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=9';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=9';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -454,11 +454,14 @@ function buildLevel(level) {
           ? createFurnitureByIndex(furnitureCounter++, houseStyle)
           : createFurnitureByKind(kindMap[ch], houseStyle);
 
+        // Zväčši nábytok, aby pekne vyplnil veľké miestnosti
+        mesh.scale.set(1.45, 1.32, 1.45);
+
         // Otoč a pritlač nábytok priamo k najbližšej stene (okrem jedálenského stola)!
         let fx = x;
         let fz = z;
         let rotY = 0;
-        const wallDist = TILE / 2 - 0.85;
+        const wallDist = kind === 'bedroom' ? 1.05 : kind === 'bathroom' ? 1.2 : 1.55;
         if (kind !== 'dining') {
           if (gz > 0 && level.grid[gz - 1][gx] === '#') {
             rotY = 0; // chrbát ku severnej stene (-Z)
@@ -478,7 +481,7 @@ function buildLevel(level) {
         mesh.position.set(fx, 0, fz);
         mesh.rotation.y = rotY;
         levelGroup.add(mesh);
-        addSolidBox(fx, fz, kind === 'dining' ? 1.15 : 1.35, kind === 'dining' ? 0.95 : 1.0, true);
+        addSolidBox(fx, fz, kind === 'dining' ? 1.55 : 1.9, kind === 'dining' ? 1.15 : 1.3, true);
       }
     }
   }
