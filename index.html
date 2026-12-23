@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grinch Stealth 3D</title>
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
   <!-- Obrazovka s mapou 10 domov (Level Select) -->
@@ -21,27 +21,9 @@
     </header>
 
     <div class="map-board" id="map-board">
-      <!-- Cesta spájajúca 10 domov -->
-      <svg id="map-road" viewBox="0 0 1000 540" preserveAspectRatio="none" aria-hidden="true">
-        <path
-          d="M 110 430 C 200 430, 210 310, 310 310 C 400 310, 390 420, 490 420 C 590 420, 600 280, 700 280 C 800 280, 820 400, 900 360
-             M 900 360 C 960 320, 920 140, 820 140 C 710 140, 700 200, 600 180 C 500 160, 460 110, 360 130 C 260 150, 220 200, 120 140"
-          fill="none"
-          stroke="rgba(255,255,255,0.22)"
-          stroke-width="26"
-          stroke-linecap="round"
-        />
-        <path
-          d="M 110 430 C 200 430, 210 310, 310 310 C 400 310, 390 420, 490 420 C 590 420, 600 280, 700 280 C 800 280, 820 400, 900 360
-             M 900 360 C 960 320, 920 140, 820 140 C 710 140, 700 200, 600 180 C 500 160, 460 110, 360 130 C 260 150, 220 200, 120 140"
-          fill="none"
-          stroke="rgba(186,230,253,0.45)"
-          stroke-width="4"
-          stroke-dasharray="14 14"
-          stroke-linecap="round"
-        />
-      </svg>
-      <div id="houses-container"></div>
+      <div id="map3d-container"></div>
+      <div id="map3d-labels"></div>
+      <div id="houses-container" class="hidden"></div>
     </div>
 
     <footer class="map-controls-tip">
@@ -161,6 +143,6 @@
       }
     }
   </script>
-  <script type="module" src="js/game.js?v=20"></script>
+  <script type="module" src="js/game.js?v=21"></script>
 </body>
 </html>

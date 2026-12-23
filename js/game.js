@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { LEVELS, MAP_POSITIONS } from './levels.js?v=20';
-import { sound } from './sound.js?v=20';
-import { createWallTexture, createWindowViewTexture } from './textures.js?v=20';
-import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=20';
-import { createCharacter } from './characters.js?v=20';
+import { LEVELS, MAP_POSITIONS } from './levels.js?v=21';
+import { sound } from './sound.js?v=21';
+import { createWallTexture, createWindowViewTexture } from './textures.js?v=21';
+import { createFurnitureByIndex, createFurnitureByKind } from './furniture.js?v=21';
+import { createCharacter } from './characters.js?v=21';
+import { createVillageMap3D } from './map3d.js?v=21';
 
 const TILE = 5.5;
 const PLAYER_RADIUS = 0.55;
@@ -72,7 +73,10 @@ function saveProgress() {
 // ====== DOM ELEMENTY ======
 const mapScreen = document.getElementById('map-screen');
 const gameScreen = document.getElementById('game-screen');
+const map3dContainer = document.getElementById('map3d-container');
+const map3dLabels = document.getElementById('map3d-labels');
 const housesContainer = document.getElementById('houses-container');
+let villageMap = null;
 const completedCountEl = document.getElementById('completed-count');
 const totalStarsEl = document.getElementById('total-stars');
 const btnResetProgress = document.getElementById('btn-reset-progress');
@@ -221,6 +225,10 @@ function renderMap() {
 
   completedCountEl.textContent = String(completed);
   totalStarsEl.textContent = String(totalStars);
+
+  if (villageMap) {
+    villageMap.rebuild();
+  }
 }
 
 function countChars(grid, ch) {
@@ -1032,7 +1040,9 @@ function animate(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (state.screen === 'game' && currentLevel) {
+  if (state.screen === 'map' && villageMap) {
+    villageMap.update(dt, now);
+  } else if (state.screen === 'game' && currentLevel) {
     if (state.playing && !state.ended) {
       updatePlayer(dt);
       updateDoors(dt);
@@ -1653,9 +1663,19 @@ function drawMinimap() {
   minimapCtx.restore();
 }
 
-// Štart aplikácie — najprv vždy zobrazíme mapu s 10 domami!
+// Štart aplikácie — 3D dedinka na mape + 3D herná scéna
 renderMap();
 try {
+  villageMap = createVillageMap3D(
+    map3dContainer,
+    map3dLabels,
+    LEVELS,
+    () => state.progress,
+    (idx) => {
+      sound.ensureContext();
+      startLevel(idx);
+    }
+  );
   initThree();
 } catch (err) {
   console.error('Chyba pri štarte 3D (Three.js):', err);

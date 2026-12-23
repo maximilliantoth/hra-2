@@ -1,0 +1,459 @@
+import * as THREE from 'three';
+
+// 3D interaktívna mapa dedinky (pohľad zhora mierne nabok) s domami, stromami, parkom a obchodným centrom!
+
+const WORLD_POSITIONS = [
+  { x: -18, z: 12 },  // 1 Chata
+  { x: -9, z: 11 },   // 2 Chata
+  { x: -1, z: 12 },   // 3 Tehlový dom
+  { x: 8, z: 10 },    // 4 Vila
+  { x: 17, z: 11 },   // 5 Tehlový dom
+  { x: 16, z: 0 },    // 6 Chata
+  { x: 6, z: -4 },    // 7 Tehlový dom
+  { x: -4, z: -3 },   // 8 Chata
+  { x: -15, z: -1 },  // 9 Vila
+  { x: -1, z: -13 },  // 10 OBCHODNÉ CENTRUM
+];
+
+function std(color, roughness = 0.78, metalness = 0.0) {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+}
+
+function makePineTree(scale = 1) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.9, 6), std(0x4a2f1b, 0.9));
+  trunk.position.y = 0.45;
+  g.add(trunk);
+
+  const green1 = std(0x14532d, 0.85);
+  const green2 = std(0x166534, 0.85);
+  const snow = std(0xf8fafc, 0.92);
+
+  const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.8, 7), green1);
+  c1.position.y = 1.5;
+  c1.castShadow = true;
+  const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.88, 1.5, 7), green2);
+  c2.position.y = 2.45;
+  c2.castShadow = true;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.85, 7), snow);
+  cap.position.y = 3.2;
+
+  g.add(c1, c2, cap);
+  g.scale.setScalar(scale);
+  return g;
+}
+
+function makeStreetLamp() {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.7, 6), std(0x1e293b, 0.5, 0.6));
+  pole.position.y = 1.35;
+  g.add(pole);
+
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.24, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+  );
+  bulb.position.y = 2.82;
+  g.add(bulb);
+  return g;
+}
+
+function makeBench() {
+  const g = new THREE.Group();
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 0.52), std(0x7c4322, 0.8));
+  seat.position.y = 0.45;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.42, 0.1), std(0x7c4322, 0.8));
+  back.position.set(0, 0.72, -0.22);
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.48), std(0x1e293b, 0.6));
+  legL.position.set(-0.68, 0.22, 0);
+  const legR = legL.clone();
+  legR.position.x = 0.68;
+  g.add(seat, back, legL, legR);
+  return g;
+}
+
+function make3DBuilding(style, unlocked) {
+  const g = new THREE.Group();
+  const winMat = new THREE.MeshBasicMaterial({ color: unlocked ? 0xfde047 : 0x334155 });
+
+  if (style === 'wood') {
+    // 3D drevená chata
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.4, 3.4), std(0x7c4322, 0.82));
+    walls.position.y = 1.2;
+    walls.castShadow = true;
+    walls.receiveShadow = true;
+    g.add(walls);
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.5, 2.1, 4), std(0xf8fafc, 0.9));
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1.08, 1, 0.88);
+    roof.position.y = 3.3;
+    roof.castShadow = true;
+    g.add(roof);
+
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.5, 0.55), std(0x64748b, 0.85));
+    chimney.position.set(1.2, 3.6, -0.4);
+    g.add(chimney);
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.45, 0.1), std(0x451a03, 0.8));
+    door.position.set(0, 0.72, 1.72);
+    g.add(door);
+
+    [-1.2, 1.2].forEach((wx) => {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.78, 0.08), winMat);
+      w.position.set(wx, 1.4, 1.72);
+      g.add(w);
+    });
+  } else if (style === 'villa') {
+    // 3D luxusná biela vila so zlatými oknami
+    const base = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.6, 4.0), std(0xf8fafc, 0.35));
+    base.position.y = 1.3;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    g.add(base);
+
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.9, 3.0), std(0xf8fafc, 0.35));
+    upper.position.set(0, 3.55, -0.2);
+    upper.castShadow = true;
+    g.add(upper);
+
+    const goldMat = std(0xfbbf24, 0.25, 0.8);
+    const trim1 = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.24, 4.25), goldMat);
+    trim1.position.y = 2.62;
+    const trim2 = new THREE.Mesh(new THREE.BoxGeometry(4.05, 0.22, 3.25), goldMat);
+    trim2.position.set(0, 4.55, -0.2);
+    g.add(trim1, trim2);
+
+    // Zlaté okná
+    [-1.8, 1.8].forEach((wx) => {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.25, 0.1), winMat);
+      w.position.set(wx, 1.35, 2.02);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.38, 0.06), goldMat);
+      frame.position.set(wx, 1.35, 1.99);
+      g.add(frame, w);
+    });
+    [-1.0, 0, 1.0].forEach((wx) => {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.9, 0.1), winMat);
+      w.position.set(wx, 3.55, 1.32);
+      g.add(w);
+    });
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.75, 0.12), std(0x78350f, 0.5));
+    door.position.set(0, 0.88, 2.02);
+    g.add(door);
+  } else if (style === 'mall') {
+    // 3D VEĽKÉ OBCHODNÉ CENTRUM (Level 10!)
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(11.4, 3.8, 6.2), std(0xe2e8f0, 0.4));
+    hall.position.y = 1.9;
+    hall.castShadow = true;
+    hall.receiveShadow = true;
+    g.add(hall);
+
+    const roofBorder = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.55, 6.6), std(0x0f172a, 0.45));
+    roofBorder.position.y = 3.95;
+    g.add(roofBorder);
+
+    const neon = new THREE.Mesh(
+      new THREE.BoxGeometry(11.9, 0.25, 6.7),
+      new THREE.MeshBasicMaterial({ color: unlocked ? 0x38bdf8 : 0x475569 })
+    );
+    neon.position.y = 3.6;
+    g.add(neon);
+
+    // Sklenený svetlík na streche
+    const skylight = new THREE.Mesh(
+      new THREE.BoxGeometry(6.8, 0.45, 2.6),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: unlocked ? 0.5 : 0.05 })
+    );
+    skylight.position.y = 4.35;
+    g.add(skylight);
+
+    // Výklady a vchod
+    const entrance = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.4, 0.14), winMat);
+    entrance.position.set(0, 1.2, 3.12);
+    g.add(entrance);
+    [-3.7, 3.7].forEach((wx) => {
+      const shopWin = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.9, 0.14), winMat);
+      shopWin.position.set(wx, 1.45, 3.12);
+      g.add(shopWin);
+    });
+
+    // Zlatý nápis / znak na streche
+    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.1, 0.35), std(0x1e3a8a, 0.4));
+    signBoard.position.set(0, 4.75, 2.6);
+    const signTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(5.35, 0.16, 0.38),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+    );
+    signTrim.position.set(0, 5.3, 2.6);
+    g.add(signBoard, signTrim);
+  } else {
+    // 3D tehlový rodinný dom
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.0, 3.6), std(0xa84232, 0.85));
+    walls.position.y = 1.5;
+    walls.castShadow = true;
+    walls.receiveShadow = true;
+    g.add(walls);
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.2, 4), std(0xf8fafc, 0.9));
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1.12, 1, 0.9);
+    roof.position.y = 4.0;
+    roof.castShadow = true;
+    g.add(roof);
+
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.6, 0.55), std(0x7f1d1d, 0.85));
+    chimney.position.set(1.3, 4.2, -0.3);
+    g.add(chimney);
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.5, 0.1), std(0x451a03, 0.8));
+    door.position.set(0, 0.75, 1.82);
+    g.add(door);
+
+    [[-1.3, 1.15], [1.3, 1.15], [-1.3, 2.25], [1.3, 2.25]].forEach(([wx, wy]) => {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.65, 0.08), winMat);
+      w.position.set(wx, wy, 1.82);
+      g.add(w);
+    });
+  }
+
+  return g;
+}
+
+export function createVillageMap3D(container, labelsLayer, levels, getProgress, onSelectLevel) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b3b20);
+  scene.fog = new THREE.Fog(0x0b3b20, 46, 95);
+
+  // Pohľad zhora mierne nabok (3D diorama dedinky!)
+  const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.5, 180);
+  camera.position.set(0, 27, 33);
+  camera.lookAt(0, 0, -1.5);
+
+  const ambient = new THREE.AmbientLight(0xd1fae5, 0.62);
+  scene.add(ambient);
+
+  const sun = new THREE.DirectionalLight(0xfef9c3, 1.05);
+  sun.position.set(22, 34, 24);
+  sun.castShadow = true;
+  sun.shadow.mapSize.width = 1024;
+  sun.shadow.mapSize.height = 1024;
+  sun.shadow.camera.left = -36;
+  sun.shadow.camera.right = 36;
+  sun.shadow.camera.top = 32;
+  sun.shadow.camera.bottom = -32;
+  scene.add(sun);
+
+  // Zasnežený zelený základ dedinky
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(110, 90), std(0x166534, 0.92));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Zasnežené ostrovčeky / park v strede
+  const parkSnow = new THREE.Mesh(new THREE.CircleGeometry(9.5, 28), std(0xe2e8f0, 0.92));
+  parkSnow.rotation.x = -Math.PI / 2;
+  parkSnow.position.set(0.5, 0.03, 3.8);
+  parkSnow.receiveShadow = true;
+  scene.add(parkSnow);
+
+  // Zamrznuté jazierko v parku
+  const pond = new THREE.Mesh(
+    new THREE.CircleGeometry(3.7, 24),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.12, metalness: 0.25 })
+  );
+  pond.rotation.x = -Math.PI / 2;
+  pond.position.set(0.5, 0.06, 3.8);
+  scene.add(pond);
+
+  // Lavičky a lampy v parku
+  [[-4.8, 3.8, Math.PI / 2], [5.8, 3.8, -Math.PI / 2]].forEach(([bx, bz, ry]) => {
+    const bench = makeBench();
+    bench.position.set(bx, 0.04, bz);
+    bench.rotation.y = ry;
+    scene.add(bench);
+  });
+
+  [[-4.5, 7.6], [5.5, 7.6], [-4.5, 0.2], [5.5, 0.2], [-8.5, -9.5], [7.5, -9.5]].forEach(([lx, lz]) => {
+    const lamp = makeStreetLamp();
+    lamp.position.set(lx, 0.03, lz);
+    scene.add(lamp);
+  });
+
+  // Cesta spájajúca domy
+  const roadPts = WORLD_POSITIONS.map((p) => new THREE.Vector3(p.x, 0.05, p.z + 2.2));
+  const curve = new THREE.CatmullRomCurve3(roadPts);
+  const roadGeo = new THREE.TubeGeometry(curve, 90, 1.35, 6, false);
+  roadGeo.scale(1, 0.05, 1);
+  const road = new THREE.Mesh(roadGeo, std(0x475569, 0.88));
+  road.position.y = 0.04;
+  scene.add(road);
+
+  // Les a stromy okolo celej dedinky
+  const treeCoords = [
+    [-25, 16, 1.15], [-23, 8, 1.0], [-24, 1, 1.25], [-22, -7, 1.1], [-18, -12, 1.3],
+    [-13, -15, 1.2], [-10, -11, 0.95], [9, -12, 1.15], [14, -14, 1.3], [19, -9, 1.1],
+    [23, -3, 1.25], [24, 6, 1.15], [22, 14, 1.0], [13, 16, 1.05], [4, 16, 0.95],
+    [-5, 17, 1.1], [-14, 17, 1.0], [-7, 4.5, 0.85], [7.8, 3.2, 0.9], [-10, 4.5, 0.9],
+    [11, 4.2, 0.85], [-1, 8.2, 0.8], [-11, -7.5, 0.95], [11, -6.8, 0.95],
+  ];
+  treeCoords.forEach(([tx, tz, ts]) => {
+    const t = makePineTree(ts);
+    t.position.set(tx, 0, tz);
+    scene.add(t);
+  });
+
+  // Padajúci 3D sneh nad dedinkou
+  const snowCount = 240;
+  const sPos = new Float32Array(snowCount * 3);
+  for (let i = 0; i < snowCount; i++) {
+    sPos[i * 3] = (Math.random() - 0.5) * 64;
+    sPos[i * 3 + 1] = Math.random() * 24;
+    sPos[i * 3 + 2] = (Math.random() - 0.5) * 44;
+  }
+  const snowGeo = new THREE.BufferGeometry();
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  const snow = new THREE.Points(
+    snowGeo,
+    new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, transparent: true, opacity: 0.78 })
+  );
+  scene.add(snow);
+
+  // Interaktívne 3D budovy
+  let buildingsGroup = new THREE.Group();
+  scene.add(buildingsGroup);
+  let clickable = [];
+  let labelEls = [];
+  let hoveredIdx = -1;
+
+  function rebuild() {
+    scene.remove(buildingsGroup);
+    buildingsGroup = new THREE.Group();
+    scene.add(buildingsGroup);
+    labelsLayer.innerHTML = '';
+    clickable = [];
+    labelEls = [];
+
+    const progress = getProgress();
+
+    levels.forEach((level, idx) => {
+      const pos = WORLD_POSITIONS[idx];
+      const unlocked = level.id <= progress.unlocked;
+      const stars = progress.stars[level.id] || 0;
+      const style = level.style || 'brick';
+      const giftCount = level.grid.reduce((acc, r) => acc + (r.match(/G/g) || []).length, 0);
+      const guardCount = level.guards.length;
+
+      const mesh = make3DBuilding(style, unlocked);
+      mesh.position.set(pos.x, 0, pos.z);
+      if (style === 'mall') mesh.rotation.y = 0;
+      else mesh.rotation.y = (idx % 2 === 0 ? 0.14 : -0.14);
+      mesh.userData = { levelIndex: idx, unlocked };
+      buildingsGroup.add(mesh);
+      clickable.push(mesh);
+
+      // HTML štítok priamo nad 3D budovou
+      const label = document.createElement('button');
+      label.className = 'map3d-label';
+      if (!unlocked) label.classList.add('locked');
+      else if (stars > 0) label.classList.add('completed');
+      else label.classList.add('unlocked');
+      if (style === 'mall') label.classList.add('mall');
+
+      const typeLabel = style === 'mall' ? 'Obchodné centrum' : style === 'wood' ? 'Chata' : style === 'villa' ? 'Vila' : 'Dom';
+      const starText = stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : unlocked ? '☆☆☆' : '🔒';
+      label.innerHTML = `
+        <strong>${typeLabel} ${level.id}</strong>
+        <span>🎁 ${giftCount} · 👀 ${guardCount} · ${starText}</span>
+      `;
+      label.addEventListener('click', () => {
+        if (unlocked) onSelectLevel(idx);
+      });
+      labelsLayer.appendChild(label);
+      labelEls.push({ el: label, pos: new THREE.Vector3(pos.x, style === 'mall' ? 5.9 : 4.9, pos.z) });
+    });
+  }
+
+  function resize() {
+    const w = Math.max(320, container.clientWidth);
+    const h = Math.max(240, container.clientHeight);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+
+  // Raycaster pre kliknutie priamo na 3D budovu
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+
+  function hitTest(e) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(clickable, true);
+    if (!hits.length) return null;
+    let obj = hits[0].object;
+    while (obj && obj.userData.levelIndex === undefined) obj = obj.parent;
+    return obj ? obj.userData : null;
+  }
+
+  renderer.domElement.addEventListener('mousemove', (e) => {
+    const hit = hitTest(e);
+    hoveredIdx = hit && hit.unlocked ? hit.levelIndex : -1;
+    renderer.domElement.style.cursor = hoveredIdx >= 0 ? 'pointer' : 'default';
+  });
+
+  renderer.domElement.addEventListener('click', (e) => {
+    const hit = hitTest(e);
+    if (hit && hit.unlocked) {
+      onSelectLevel(hit.levelIndex);
+    }
+  });
+
+  function update(dt, now) {
+    resize();
+
+    // Jemné vznášanie nad dedinkou
+    camera.position.x = Math.sin(now * 0.00022) * 2.2;
+    camera.lookAt(0, 0, -1.5);
+
+    // Zvýraznenie budovy pri prejdení myšou
+    clickable.forEach((m, idx) => {
+      const targetScale = idx === hoveredIdx ? 1.09 : 1.0;
+      m.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), Math.min(1, dt * 10));
+    });
+
+    // Padajúci sneh
+    const arr = snow.geometry.attributes.position.array;
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i + 1] -= dt * 2.2;
+      if (arr[i + 1] < 0) arr[i + 1] = 24;
+    }
+    snow.geometry.attributes.position.needsUpdate = true;
+
+    renderer.render(scene, camera);
+
+    // Premieta 3D pozície štítkov nad každú budovu na obrazovku
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    labelEls.forEach(({ el, pos }) => {
+      const proj = pos.clone().project(camera);
+      const sx = (proj.x * 0.5 + 0.5) * w;
+      const sy = (-proj.y * 0.5 + 0.5) * h;
+      el.style.left = `${sx}px`;
+      el.style.top = `${sy}px`;
+    });
+  }
+
+  rebuild();
+  resize();
+
+  return { rebuild, update, resize };
+}

@@ -317,6 +317,63 @@ export function createCharacter(type = 'man') {
     group.add(hair, bun, pin);
 
     addFacialFeatures(group, skinMat, 1.59, { eyebrowsColor: 0x9ca3af, rosy: true, glasses: true });
+  } else if (type === 'security') {
+    // SECURITY STRÁŽCA (obchodné centrum): tmavomodrá uniforma, odznak, opasok, šiltovka a baterka!
+    const uniMat = std(0x0f172a, 0.7);
+    const shirtMat = std(0x1e3a8a, 0.72);
+    const goldMat = std(0xfbbf24, 0.25, 0.85);
+
+    leftLeg = makeLimb(-0.15, 0.68, 0, 0.115, 0.6, uniMat, std(0x020617, 0.45), 'shoe');
+    rightLeg = makeLimb(0.15, 0.68, 0, 0.115, 0.6, uniMat, std(0x020617, 0.45), 'shoe');
+    group.add(leftLeg, rightLeg);
+
+    // Uniforma
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.78, 0.4), shirtMat);
+    torso.position.y = 1.07;
+    torso.castShadow = true;
+    group.add(torso);
+
+    // Zlatý odznak SECURITY na hrudi
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.065), goldMat);
+    badge.position.set(0.18, 1.24, 0.22);
+    group.add(badge);
+
+    // Taktický opasok + vysielačka
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.09, 0.42), std(0x020617, 0.6));
+    belt.position.y = 0.71;
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.06), goldMat);
+    buckle.position.set(0, 0.71, 0.22);
+    group.add(belt, buckle);
+
+    // Ruky + baterka v pravej ruke
+    leftArm = makeLimb(-0.44, 1.38, 0, 0.095, 0.56, shirtMat, skinMat);
+    rightArm = makeLimb(0.44, 1.38, 0, 0.095, 0.56, shirtMat, skinMat);
+    const flashlight = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.34, 8), std(0x334155, 0.35, 0.7));
+    flashlight.rotation.x = Math.PI / 2;
+    flashlight.position.set(0, -0.56, 0.14);
+    const lens = new THREE.Mesh(
+      new THREE.CircleGeometry(0.048, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    lens.position.set(0, -0.56, 0.315);
+    rightArm.add(flashlight, lens);
+    group.add(leftArm, rightArm);
+
+    // Hlava + strážna šiltovka
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16), skinMat);
+    head.position.y = 1.74;
+    head.castShadow = true;
+    group.add(head);
+
+    const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.27, 0.16, 14), uniMat);
+    capTop.position.y = 1.98;
+    const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.035, 0.22), std(0x020617, 0.5));
+    capBrim.position.set(0, 1.91, 0.24);
+    const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.04), goldMat);
+    emblem.position.set(0, 1.99, 0.27);
+    group.add(capTop, capBrim, emblem);
+
+    addFacialFeatures(group, skinMat, 1.77, { eyebrowsColor: 0x1e293b });
   }
 
   return {

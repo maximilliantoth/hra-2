@@ -75,6 +75,36 @@ export function createWallTexture(style) {
     return toTexture(canvas, 1, 1);
   }
 
+  if (style === 'mall') {
+    // Obchodné centrum — moderné svetlé obklady s pásom skla a neónovým lemom
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Dlaždicový raster
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= 256; i += 64) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, 256);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(256, i);
+      ctx.stroke();
+    }
+
+    // Moderný tmavomodrý/zlatý pruh obchodného centra
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 18, 256, 26);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(0, 44, 256, 6);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(0, 224, 256, 10);
+
+    return toTexture(canvas, 1, 1);
+  }
+
   // 'villa' — luxusná biela stena so zlatým jemným lemom
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(0, 0, 256, 256);
